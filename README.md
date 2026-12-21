@@ -4,24 +4,30 @@ Trace Machine shows what an image file contains, what turned up on related image
 
 ## Run locally
 
-Use Python 3.13 or 3.14 and a virtual environment. The frontend runs directly from Flask, with no Node install, bundler, external font or CDN required.
-
-For a fresh checkout on Windows, run the following in PowerShell.
+On Windows, install [uv](https://docs.astral.sh/uv/) once (`scoop install uv`), then:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+.\dev          # start the app and open it in a browser
+.\dev test     # run the tests
+.\dev reset    # erase the development data
 ```
 
-Keep an existing local environment file if you have one. Set `DATABASE_URL` to a development database and set a unique `SECRET_KEY`. Use the existing migration history to initialize a new database.
+The first run sets up its own Python and packages in `.venv-dev`, and later runs update them when `requirements.txt` changes. There is no database server or `.env` to configure. Development data lives in `instance/dev`, apart from any real database. Code changes reload the app. The watermark model (about 95 MB) downloads in the background the first time it's needed.
+
+In development, rate limits and the automatic OpenAI check are off. Use the setup below to test those, or anything specific to Postgres.
+
+The frontend runs directly from Flask, with no Node install, bundler, external font or CDN required.
+
+### Run with Postgres
+
+Production uses Postgres. To match it, use Python 3.13 or 3.14 in a virtual environment with `requirements.txt` installed. Copy `.env.example` to `.env`, point `DATABASE_URL` at a running development database and set a unique `SECRET_KEY`. Then:
 
 ```powershell
-.\.venv\Scripts\python.exe -m flask --app run db upgrade
-.\.venv\Scripts\python.exe run.py
+python -m flask --app run db upgrade
+python run.py
 ```
 
-Open http://127.0.0.1:5000/. For a lightweight local check, set `INVISIBLE_WATERMARK_DECODERS=none`. The default TrustMark decoder needs model files. You can fetch them in advance with `python -m flask --app run download-models`.
+Open http://127.0.0.1:5000/. Set `INVISIBLE_WATERMARK_DECODERS=none` to skip the watermark model, or fetch it in advance with `python -m flask --app run download-models`.
 
 ## Using the workspace
 
@@ -55,10 +61,9 @@ Batch checks store a list of report IDs in `instance/batches`. Batch checks, emb
 
 ## Tests
 
-Run the suite from the repository root. Restrict collection to the tests directory.
-
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests
+.\dev test                                  # everything, in parallel
+.\dev test tests/test_synthid.py -v         # one file, with any pytest options
 ```
 
 Tests use temporary application directories, SQLite and simulated provider responses. Browser checks should use a disposable development database and bundled images. Try a standard check, a private one, a crop, a comparison, an invalid upload and a report reload. Also check the technical switch, keyboard controls, history, batch and compact views.

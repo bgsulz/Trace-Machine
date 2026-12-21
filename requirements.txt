@@ -10,6 +10,7 @@ onnxruntime
 requests
 python-dotenv
 pytest
+pytest-xdist
 c2pa-python==0.27.1
 imagehash>=4.3.2,<5
 psycopg2-binary
