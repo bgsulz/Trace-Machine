@@ -1,62 +1,50 @@
-{% from "partials/macros/ui.html" import icon, signal_chip, status_pill %}
+{% from "partials/macros/ui.html" import icon, signal_chip, finding_pill %}
+{# Technical mode keeps these titles and sentences and adds detail under them. #}
 {% set finding = describe(row) %}
-{% set shared = row.slug in ("human", "synthid") %}
-{% set retry = row.context.analysis_id and not shared %}
+{% set shared = row.slug not in file_check_slugs() %}
+{% set analysis_id = row.context.analysis_id %}
+{% set failed = row.status == "ERROR" %}
 <details class="result-row" {% if request.headers.get("HX-Request") %}open{% endif %} id="analyzer-row-{{ row.slug }}" data-state="{{ finding.state }}">
   <summary>
     {{ icon(row.slug, "finding-icon") }}
     <span class="result-label">
-      <span class="friendly-only">{{ finding.title }}</span>
-      <span class="tech-only result-title">
-        <span>{{ row.name }}</span>
-        {{ status_pill(row.status, row.slug) }}
-      </span>
-      {% if shared %}<span class="result-text">{{ finding.message }}</span>
-      {% else %}
-      <span class="result-text friendly-only">{{ finding.message }}</span>
-      <span class="result-text tech-only">{{ row.summary }}</span>
-      {% endif %}
-      {% if finding.explanation and finding.state == 'found' %}
-      <span class="result-note friendly-only">{{ finding.explanation }}</span>
-      {% endif %}
+      <span class="result-title"><span>{{ finding.title }}</span> <span class="tech-only">{{ finding_pill(finding) }}</span></span>
+      <span class="result-text">{{ finding.message }}</span>
+      {% if finding.explanation and finding.state == "found" %}<span class="result-note">{{ finding.explanation }}</span>{% endif %}
+      <span class="result-note tech-only">{{ row.name }}{% if row.summary and row.summary != finding.message %} · {{ row.summary }}{% endif %}</span>
     </span>
     {{ icon("chevron", "check__chevron") }}
   </summary>
   <div class="result-body">
-    {% if not shared %}
-    <div class="friendly-only stack-sm">
-      {% if finding.explanation and finding.state != 'found' %}<p>{{ finding.explanation }}</p>{% endif %}
-      {% if row.slug == "exif" %}
-      <dl class="kv">
-        {% for item in row.data.friendly_summary or [] %}<dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>{% endfor %}
-      </dl>
-      {% elif row.slug == "c2pa" and row.status == "FOUND" %}
-      <dl class="kv">
-        {% if row.data.producer %}<dt>Product</dt><dd>{{ row.data.producer }}</dd>{% endif %}
-        {% if row.data.signature_info and row.data.signature_info.time %}<dt>Recorded time</dt><dd>{{ row.data.signature_info.time }}</dd>{% endif %}
-        {% for action in row.data.actions or [] if action.action_display %}
-        <dt>Recorded step</dt><dd>{{ action.action_display }}</dd>
-        {% endfor %}
-      </dl>
-      {% endif %}
-      {% if finding.state == "related" %}<a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a>{% endif %}
-    </div>
-    {% elif row.slug == "human" %}<p>{{ finding.explanation }}</p>{% endif %}
-    {% if row.status != "ERROR" %}
+    {% if finding.explanation and finding.state != "found" %}<p>{{ finding.explanation }}</p>{% endif %}
+    {% if row.slug == "exif" %}
+    {% set prompt = prompt_text(row.data.findings or []) %}
+    <dl class="kv">
+      {% if prompt %}<dt>Words used to make it</dt><dd class="finding__prompt">{{ prompt }}</dd>{% endif %}
+      {% for item in row.data.friendly_summary or [] %}<dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>{% endfor %}
+    </dl>
+    {% elif row.slug == "c2pa" and row.status == "FOUND" %}
+    <dl class="kv">
+      {% if row.data.producer %}<dt>Product</dt><dd>{{ row.data.producer }}</dd>{% endif %}
+      {% if row.data.signature_info and row.data.signature_info.time %}<dt>Signed on</dt><dd>{{ row.data.signature_info.time|day or row.data.signature_info.time }}</dd>{% endif %}
+      {% set steps = record_steps(row.data) %}
+      {% if steps %}<dt>Recorded steps</dt><dd><ol class="record-steps">{% for step in steps %}<li>{{ step }}</li>{% endfor %}</ol></dd>{% endif %}
+    </dl>
+    {% endif %}
+    {% if finding.state == "related" and row.slug == "c2pa" %}<p><a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a></p>{% endif %}
+    {% if not failed %}
     <div {% if not shared %}class="tech-only"{% endif %}>
       {% include row.template or "partials/analyzers/default.html" %}
     </div>
     {% endif %}
     <div class="cluster">
       {% if row.info_id %}<a href="{{ url_for('main.analyzer_info') }}#{{ row.info_id }}" target="_blank" rel="noopener">How this check works {{ icon("external") }}</a>{% endif %}
-      {% if retry or (row.status == 'ERROR' and row.context.analysis_id) %}
-      <button type="button" class="btn btn--sm {{ 'tech-only' if row.status != 'ERROR' else '' }}"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=row.context.analysis_id, slug=row.slug, refresh=1) }}"
-        hx-target="#analyzer-row-{{ row.slug }}" hx-swap="outerHTML" hx-disabled-elt="this">{{ icon("refresh") }} {{ "Retry" if row.status == "ERROR" else "Run again" }}</button>
+      {% if analysis_id and (failed or not shared) %}
+      <button type="button" class="btn btn--sm {{ 'tech-only' if not failed }}"
+        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug=row.slug, refresh=1) }}"
+        hx-target="#analyzer-row-{{ row.slug }}" hx-swap="outerHTML" hx-disabled-elt="this">{{ icon("refresh") }} {{ "Try again" if failed else "Run again" }}</button>
       {% endif %}
     </div>
   </div>
 </details>
-{% if request.headers.get("HX-Request") %}
-{{ signal_chip(row.slug, row.name, row.status, row.summary, oob=True) }}
-{% endif %}
+{% if request.headers.get("HX-Request") %}{{ signal_chip(row.slug, finding, oob=True) }}{% endif %}

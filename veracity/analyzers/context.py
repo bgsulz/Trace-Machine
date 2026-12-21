@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import List
 
 
@@ -13,3 +14,5 @@ class AnalysisContext:
     neighbors: List[object]
     width: int = 0
     height: int = 0
+    # When this picture was first checked here, if it wasn't just now.
+    first_seen: datetime | None = None

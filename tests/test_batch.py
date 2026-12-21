@@ -48,7 +48,7 @@ class TestBatchPage:
     def test_batch_bundled_example_renders_complete_checks(self, client):
         url = "http://localhost.localdomain/static/info_images/bottle.png"
         response = client.post("/batch", data={"urls": url})
-        assert b"Full Analysis" in response.data
+        assert b"Open report" in response.data
         assert b'hx-trigger="load"' not in response.data
         assert b'name="vote"' in response.data
 
@@ -59,7 +59,7 @@ class TestBatchPage:
             follow_redirects=True,
         )
         assert resp.status_code == 200
-        assert b"Invalid URL format" in resp.data
+        assert b"look like a link" in resp.data
 
     @patch("veracity.services.batch_service.fetch_remote_image", side_effect=_fake_remote_fetch)
     def test_valid_single_url(self, mock_fetch, client):
@@ -68,15 +68,15 @@ class TestBatchPage:
             data={"urls": "https://example.com/photo.jpg"},
         )
         assert resp.status_code == 200
-        assert b"Batch Results" in resp.data
-        assert b"Full Analysis" in resp.data
+        assert b"Batch results" in resp.data
+        assert b"Open report" in resp.data
 
     @patch("veracity.services.batch_service.fetch_remote_image", side_effect=_fake_remote_fetch)
     def test_duplicate_urls_deduplicated(self, mock_fetch, client):
         urls = "https://example.com/a.jpg\nhttps://example.com/a.jpg"
         resp = client.post("/batch", data={"urls": urls})
         assert resp.status_code == 200
-        assert b"Batch Results (1 image)" in resp.data
+        assert b"0 of 1 image contains clues." in resp.data
         assert resp.data.count(b'<article class="batch-card ') == 1
 
     @patch("veracity.services.batch_service.fetch_remote_image", side_effect=_fake_remote_fetch)
@@ -84,8 +84,8 @@ class TestBatchPage:
         urls = "https://example.com/good.jpg\nnot-a-url"
         resp = client.post("/batch", data={"urls": urls})
         assert resp.status_code == 200
-        assert b"Full Analysis" in resp.data
-        assert b"Invalid URL format" in resp.data
+        assert b"Open report" in resp.data
+        assert b"look like a link" in resp.data
 
     @patch(
         "veracity.services.batch_service.fetch_remote_image",
@@ -118,9 +118,10 @@ def test_batch_upload_is_a_saved_report_without_a_shared_filename(client, app):
     assert entry["fingerprint"] == hashlib.sha256(image).hexdigest()
     assert (entry["width"], entry["height"], entry["format"]) == (24, 16, "PNG")
     assert "test &lt;private&gt;.png" in result["html"]
-    assert "Editing history" in result["html"] and "C2PA Signature" in result["html"]
+    assert "Signed record" in result["html"] and "Digital Signature (C2PA)" in result["html"]
     assert 'id="batch-item-3"' in result["html"]
-    assert "Reverse search" not in result["html"]
+    key = entry.pop("key")
+    assert key and key not in result["html"]
     report = "/analysis/" + entry["id"]
     assert client.get(report + "/raw").data == image
     assert client.get(report + "/summary").get_json() == entry
@@ -133,16 +134,16 @@ def test_batch_upload_is_a_saved_report_without_a_shared_filename(client, app):
 
 
 @patch("veracity.services.batch_service.fetch_remote_image", side_effect=_fake_remote_fetch)
-def test_batch_uploads_and_links_keep_order_and_isolate_errors(mock_fetch, client):
+def test_batch_shows_failures_before_quiet_images_in_order(mock_fetch, client):
     url = "https://example.com/photo.png"
     response = client.post("/batch", data={
         "files": [(io.BytesIO(_make_test_image_bytes()), "photo.png"), (io.BytesIO(b"bad"), "bad.png")],
         "urls": f"{url}\n{url}",
     })
     assert response.status_code == 200
-    assert response.data.count(b"Full Analysis") == 2
+    assert response.data.count(b"Open report") == 2
     assert response.data.count(b"batch-card--error") == 1
-    assert response.data.index(b"photo.png") < response.data.index(b"bad.png") < response.data.index(url.encode())
+    assert response.data.index(b"bad.png") < response.data.index(b"photo.png") < response.data.index(url.encode())
     mock_fetch.assert_called_once_with(url)
 
 
@@ -174,7 +175,44 @@ def test_batch_link_and_upload_share_history_fingerprint(mock_fetch, client):
     url = "https://example.com/photo.png"
     linked = client.post("/batch/item", data={"urls": url}).get_json()
     mock_fetch.assert_called_once_with(url)
-    assert "Reverse search" in linked["html"]
+    assert url in linked["html"]
     assert uploaded["fingerprint"] == linked["recent"]["fingerprint"]
     assert uploaded["id"] != linked["recent"]["id"]
     assert url not in str(linked["recent"])
+
+
+def _upload(client, data=None, name="holiday.png"):
+    data = data or _make_test_image_bytes()
+    return client.post("/batch/item", data={"files": (io.BytesIO(data), name)}).get_json()["recent"]
+
+
+def test_saved_batch_has_a_link_without_filenames(client, app):
+    first, second = _upload(client), _upload(client, _make_test_image_bytes(size=(40, 30)))
+    saved = client.post("/batch/save", data={"id": [first["id"], second["id"]], "failed": "1"})
+    url = saved.get_json()["url"]
+    page = app.test_client().get(url).get_data(as_text=True)
+    assert page.count('<article class="batch-card ') == 2
+    assert "0 of 2 images contain clues." in page
+    assert "holiday.png" not in page and first["key"] not in page
+
+    rows = app.test_client().get(url + ".csv")
+    assert rows.mimetype == "text/csv"
+    assert len(rows.get_data(as_text=True).strip().splitlines()) == 3
+
+    client.post(f"/analysis/{first['id']}/delete", data={"key": first["key"]})
+    page = app.test_client().get(url).get_data(as_text=True)
+    assert page.count('<article class="batch-card ') == 1 and "2 aren&#39;t shown" in page
+
+
+def test_saved_batch_accepts_only_known_reports(client):
+    assert client.post("/batch/save", data={}).status_code == 400
+    assert client.post("/batch/save", data={"id": ["../../secret", "a" * 32]}).status_code == 400
+    for path in ("/batch/" + "a" * 32, "/batch/..%2f..%2fsecret"):
+        assert client.get(path).status_code in (404, 410)
+
+
+def test_csv_cells_cannot_run_as_formulas():
+    from veracity.web.routes.batch_api import _csv_cell
+
+    assert _csv_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
+    assert _csv_cell("plain") == "plain" and _csv_cell(None) == ""

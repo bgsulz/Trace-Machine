@@ -1,15 +1,6 @@
 {% from "partials/macros/ui.html" import signal_chip %}
-{# Overview of every check. Each chip is kept current by out-of-band swaps
-   rendered alongside analyzer fragments (see analyzer_row.html). #}
+{# Technical overview. Fragments keep each chip current with out-of-band swaps
+   (see analyzer_row.html). #}
 <nav id="evidence-summary" class="signals" aria-label="Checks overview">
-  {% if direct_distant and direct_distant.distant_matches %}
-  {% set n = direct_distant.distant_matches|length %}
-  {{ signal_chip("distant", "Similar images", "FOUND", n ~ " similar image" ~ ("s" if n != 1 else "") ~ " carry evidence", target="direct-distant-traces") }}
-  {% endif %}
-  {% if containments %}
-  {{ signal_chip("contained", "Contained regions", "FOUND", "Regions of this image match earlier analyses", target="contained-regions") }}
-  {% endif %}
-  {% for item in analyzer_summary %}
-  {{ signal_chip(item.slug, item.name, item.status, item.summary) }}
-  {% endfor %}
+  {% for row in rows.values() %}{{ signal_chip(row.slug, describe(row)) }}{% endfor %}
 </nav>

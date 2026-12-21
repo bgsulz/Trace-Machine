@@ -1,6 +1,7 @@
 {% from "partials/macros/ui.html" import icon %}
 {% if analysis_id %}
 <button type="button" class="btn btn--sm" data-copy="{{ url_for('main.view_analysis', analysis_id=analysis_id, _external=True) }}" title="Anyone with the link can see the report and image" data-copy-message="Link copied. Anyone with it can see the image.">{{ icon("link") }} Copy report link</button>
-<a class="btn btn--sm" href="{{ url_for('main.export_analysis_html', analysis_id=analysis_id) }}" target="_blank" rel="noopener" title="Print Report">{{ icon("printer") }} Print report</a>
+<a class="btn btn--sm" href="{{ url_for('main.export_analysis_html', analysis_id=analysis_id) }}" target="_blank" rel="noopener">{{ icon("printer") }} Print report</a>
 <a class="btn btn--sm tech-only" href="{{ url_for('main.export_analysis_json', analysis_id=analysis_id) }}" download="trace-machine-{{ analysis_id }}.json">{{ icon("download") }} Download JSON</a>
+<button type="button" class="btn btn--sm" data-delete="{{ analysis_id }}" {% if not can_delete %}hidden{% endif %}>{{ icon("x") }} Delete</button>
 {% endif %}

@@ -40,6 +40,7 @@ class OverlayCropResult:
     confidence: float           # 0-1; how strongly the banner signal stands out
     crop_box: tuple[float, float, float, float] | None  # (left, top, w, h) normalized
     method: str                 # human-readable description of what was found
+    reason: str = ""            # one sentence for people deciding whether to use it
 
 
 def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:

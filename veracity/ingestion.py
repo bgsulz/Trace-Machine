@@ -2,6 +2,7 @@ import base64
 import binascii
 from io import BytesIO
 import os
+import re
 from urllib.parse import unquote, unquote_to_bytes, urlparse
 
 from flask import current_app, has_app_context
@@ -13,6 +14,15 @@ from .safe_fetch import FetchError, UnsafeURLError, safe_get
 
 class IngestionError(Exception):
     pass
+
+
+_BARE_LINK = re.compile(r"[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?", re.ASCII)
+
+
+def normalize_url(url: str) -> str:
+    """Accept links the way people type them, such as example.com/cat.jpg."""
+    url = (url or "").strip()
+    return f"https://{url}" if _BARE_LINK.fullmatch(url) else url
 
 
 _FORMAT_MIME_TYPES = {
@@ -65,7 +75,7 @@ def validate_image_bytes(data: bytes) -> None:
         with Image.open(BytesIO(data)) as img:
             img.verify()
     except (UnidentifiedImageError, OSError):
-        raise IngestionError("Provided file is not a valid image.") from None
+        raise IngestionError("We couldn't open that file as a picture. Try a JPEG, PNG, WebP or HEIC file.") from None
 
 
 def fetch_image_bytes(url: str) -> tuple[bytes, str]:
@@ -117,17 +127,21 @@ def fetch_image_bytes(url: str) -> tuple[bytes, str]:
         try:
             result = safe_get(url, max_bytes=max_bytes)
         except UnsafeURLError as exc:
-            raise IngestionError(f"Can't analyze that URL: {exc}") from None
+            raise IngestionError(f"We can't open that link: {exc}") from None
         except FetchError as exc:
             message = str(exc)
             if "too large" in message:
-                raise IngestionError("Downloaded image is too large.") from None
+                raise IngestionError("The picture at that link is too large.") from None
             if "HTTP" in message:
-                raise IngestionError("Image URL returned a non-200 status code.") from None
-            raise IngestionError("Failed to download image from URL.") from None
+                raise IngestionError("That website wouldn't give us the picture. Save it to your device and choose the file instead.") from None
+            raise IngestionError("We couldn't reach that link. Check it for typos, or save the picture and choose the file instead.") from None
         content_type = result.content_type
         if "image" not in content_type:
-            raise IngestionError("URL does not point to an image.")
+            raise IngestionError(
+                "That link opens a web page, not a picture. Right-click the picture "
+                "(or press and hold on a phone), copy the image address and paste that here."
+                if "html" in content_type else "That link doesn't open a picture."
+            )
         data = result.content
 
     validate_image_bytes(data)

@@ -1,169 +1,131 @@
-{% from "partials/macros/ui.html" import icon, status_pill %}
-<div class="checks">
-  {% if direct_distant and direct_distant.distant_matches %}
-  {% set matches = direct_distant.distant_matches %}
-  {% set match_count = matches|length %}
-  {# Aggregate verification-portal reports across all matches #}
-  {% set ns = namespace(portal_google=0, portal_openai=0, portal_meta=0, portal_negative=0) %}
-  {% for m in matches %}
-    {% if m.verification_portals %}
-      {% set ns.portal_google = ns.portal_google + m.verification_portals.google_positive %}
-      {% set ns.portal_openai = ns.portal_openai + m.verification_portals.openai_positive %}
-      {% set ns.portal_meta = ns.portal_meta + m.verification_portals.meta_positive %}
-      {% set ns.portal_negative = ns.portal_negative + m.verification_portals.negative %}
+{% from "partials/macros/ui.html" import icon %}
+{% set matches = (direct_distant or {}).distant_matches or [] %}
+{% set copies = matches|selectattr("is_copy", "defined")|selectattr("is_copy")|list|length %}
+{% set similar = matches|length - copies %}
+{% if matches or seen_earlier %}
+<details class="result-row" id="direct-distant-traces" data-state="{{ 'found' if matches else 'related' }}">
+  <summary>
+    {{ icon("layers", "finding-icon") }}
+    <span class="result-label">
+      <span class="result-title">Similar images</span>
+      <span class="result-text">
+        {% if similar %}{{ similar }} similar image{{ "s" if similar != 1 }} checked here before.{% endif %}
+        {% if copies %}A matching copy left a record we can show you.{% endif %}
+        {% if seen_earlier %}This picture was first checked here on {{ first_seen|day }}.{% endif %}
+      </span>
+    </span>
+    {{ icon("chevron", "check__chevron") }}
+  </summary>
+  <div class="result-body">
+    {% if matches %}
+    <p>What we know about these images may apply here too, or may belong to a different version.</p>
+    <div class="trace-list{% if matches|length > 3 %} is-capped{% endif %}">
+      {% for match in matches %}
+      <article class="trace">
+        <div class="trace__head">
+          <div>
+            <span class="trace__label">{% if match.is_copy %}Matching copy{% elif match.sources %}Online image{% else %}Uploaded image{% endif %}</span>
+            <code class="tech-only">{{ match.hash_display or match.phash }}</code>
+            <span class="trace__method tech-only">{{ match.match_method_label }}{% if match.distance is not none %} · dist {{ match.distance }}{% endif %}</span>
+          </div>
+          {% if match.local and match.local.inlier_ratio is not none %}
+          {% set pct = "%.0f"|format(match.local.inlier_ratio * 100) %}
+          <div class="meter tech-only" title="{{ pct }}% of matched features agree">
+            <span class="meter__bar"><span style="width: {{ pct }}%"></span></span>
+            <span class="mono">{{ pct }}%</span>
+          </div>
+          {% endif %}
+        </div>
+        <dl class="kv trace__facts">
+          {% if match.created_at|day %}<dt>First checked</dt><dd>{{ match.created_at|day }}</dd>{% endif %}
+          {% if match.c2pa_facts %}<dt>Signed record</dt><dd>{{ match.c2pa_facts|join("; ") }}</dd>{% endif %}
+          {% if match.verification_portals %}
+          {% set reports = match.verification_portals %}
+          <dt>Checker reports</dt>
+          <dd>Made with Google AI {{ reports.google_positive }} · Made with OpenAI {{ reports.openai_positive }} · Made with Meta AI {{ reports.meta_positive }} · Nothing found {{ reports.negative }}</dd>
+          {% endif %}
+          {% if match.votes %}
+          <dt>Votes</dt>
+          <dd>{{ match.votes.vote_real }} real · {{ match.votes.vote_edited }} AI-edited · {{ match.votes.vote_ai }} AI-made</dd>
+          {% endif %}
+          {% if match.local %}
+          <dt class="tech-only">{{ match.local.extractor|upper }}</dt>
+          <dd class="tech-only mono">{{ match.local.inliers }} inliers / {{ match.local.good_matches }} good ({{ "%.1f"|format(match.local.inlier_ratio * 100) }}%){% if match.local.crop_box %}<br />region [{{ "%.3f"|format(match.local.crop_box[0]) }}, {{ "%.3f"|format(match.local.crop_box[1]) }}, {{ "%.3f"|format(match.local.crop_box[2]) }}, {{ "%.3f"|format(match.local.crop_box[3]) }}]{% endif %}</dd>
+          {% endif %}
+        </dl>
+        {% if match.sources %}
+        {% set box = match.local.crop_box if match.local else none %}
+        {# The source is a third-party URL, so it only loads when asked. #}
+        <div class="cluster">
+          <button type="button" class="btn btn--sm" data-compare="{{ match.sources[0].url }}" {% if box %}data-compare-box="{{ box|join(',') }}"{% endif %}>{{ icon("layers") }} Compare</button>
+          <a href="{{ url_for('main.analyze', url=match.sources[0].url) }}" class="btn btn--sm" data-analyzing>Check that image</a>
+          {% if box %}
+          <form action="{{ url_for('main.analyze_matched_region') }}" method="post" data-analyzing>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="image_url" value="{{ match.sources[0].url }}" />
+            <input type="hidden" name="crop_left" value="{{ box[0] }}" />
+            <input type="hidden" name="crop_top" value="{{ box[1] }}" />
+            <input type="hidden" name="crop_width" value="{{ box[2] }}" />
+            <input type="hidden" name="crop_height" value="{{ box[3] }}" />
+            <input type="hidden" name="parent_registry_id" value="{{ match.image_id }}" />
+            <button type="submit" class="btn btn--sm">Check the matching part</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% if matches|length > 3 %}
+    <button type="button" class="btn btn--sm" onclick="this.previousElementSibling.classList.remove('is-capped'); this.remove();">Show all {{ matches|length }}</button>
     {% endif %}
-  {% endfor %}
-  <details class="check" id="direct-distant-traces" data-state="found">
-    <summary class="check__head">
-      <span class="check__title"><span class="check__name">Similar images</span></span>
-      <span class="check__summary">{{ match_count }} similar image{{ "s" if match_count != 1 }} checked before.</span>
-      <span class="check__status">{{ status_pill("FOUND", "distant") }}</span>
-      {{ icon("chevron", "check__chevron") }}
-    </summary>
-    <div class="check__body stack">
-      <p class="muted">
-        These images look like this one and were analyzed before. Evidence attached to them
-        may apply here too, or may belong to a different version of the image.
-      </p>
-      {% if ns.portal_google > 0 or ns.portal_openai > 0 or ns.portal_meta > 0 %}
-      <p class="notice">
-        <strong>Someone reported a match from an AI provider on a similar image.</strong>
-        <span class="tech-only mono">Google {{ ns.portal_google }} · OpenAI {{ ns.portal_openai }} · Meta {{ ns.portal_meta }} · negative {{ ns.portal_negative }}</span>
-      </p>
-      {% elif ns.portal_negative > 0 %}
-      <p class="notice notice--info">
-        People reported no provider matches on similar images.
-        <span class="tech-only mono">0 positive · {{ ns.portal_negative }} negative</span>
-      </p>
-      {% endif %}
-      <div class="trace-list{% if match_count > 3 %} is-capped{% endif %}">
-        {% for match in matches %}
-        <article class="trace">
-          <div class="trace__head">
-            <div>
-              <span class="trace__label friendly-only">{% if match.sources %}Online image{% else %}Uploaded image{% endif %}</span>
-              <code class="tech-only">{{ match.hash_display or match.phash }}</code>
-              <span class="trace__method tech-only">
-                {{ match.match_method_label }}
-                {%- if match.distance is not none %}
-                <span class="tech-only">· dist {{ match.distance }}</span>
-                {%- endif %}
-              </span>
-            </div>
-            {% if match.local and match.local.inlier_ratio is not none %}
-            {% set pct = "%.0f"|format(match.local.inlier_ratio * 100) %}
-            <div class="meter tech-only" title="{{ pct }}% of matched features agree">
-              <span class="meter__bar"><span style="width: {{ pct }}%"></span></span>
-              <span class="mono">{{ pct }}%</span>
-            </div>
-            {% endif %}
-          </div>
-          <dl class="kv trace__facts">
-            {% if match.c2pa_facts %}
-            <dt>Signed records</dt><dd>{{ match.c2pa_facts|join("; ") }}</dd>
-            {% endif %}
-            {% if match.verification_portals %}
-            <dt>User reports</dt>
-            <dd>Google {{ match.verification_portals.google_positive }} · OpenAI {{ match.verification_portals.openai_positive }} · Meta {{ match.verification_portals.meta_positive }} · negative {{ match.verification_portals.negative }}</dd>
-            {% endif %}
-            {% if match.votes %}
-            <dt>Votes</dt>
-            <dd>{{ match.votes.vote_real }} real · {{ match.votes.vote_edited }} edited · {{ match.votes.vote_ai }} AI ({{ match.votes.total_votes }} vote{{ "s" if match.votes.total_votes != 1 }})</dd>
-            {% endif %}
-            {% if match.local %}
-            <dt class="tech-only">{{ match.local.extractor|upper }}</dt>
-            <dd class="tech-only mono">{{ match.local.inliers }} inliers / {{ match.local.good_matches }} good ({{ "%.1f"|format(match.local.inlier_ratio * 100) }}%){% if match.local.crop_box %}<br />region [{{ "%.3f"|format(match.local.crop_box[0]) }}, {{ "%.3f"|format(match.local.crop_box[1]) }}, {{ "%.3f"|format(match.local.crop_box[2]) }}, {{ "%.3f"|format(match.local.crop_box[3]) }}]{% endif %}</dd>
-            {% endif %}
-          </dl>
-          {% if match.sources and match.local and match.local.crop_box %}
-          {% set b = match.local.crop_box %}
-          {# The source is a third-party URL, so it only loads when asked. #}
-          <figure class="trace__preview" data-trace-preview>
-            <div class="trace__stage" hidden>
-              <img alt="Similar image" data-src="{{ match.sources[0].url }}" referrerpolicy="no-referrer" />
-              <span class="region region--matched" style="left: {{ b[0] * 100 }}%; top: {{ b[1] * 100 }}%; width: {{ b[2] * 100 }}%; height: {{ b[3] * 100 }}%;"></span>
-            </div>
-            <figcaption>
-              <button type="button" class="btn btn--sm btn--ghost" data-load-preview>{{ icon("image") }} Preview matched region</button>
-              <span class="faint" hidden>Where this image appears in the similar one. Loaded from {{ match.sources[0].url|replace('https://', '')|replace('http://', '')|truncate(48, True) }}.</span>
-            </figcaption>
-          </figure>
-          {% endif %}
-          {% if match.sources %}
-          <div class="cluster">
-            <button type="button" class="btn btn--sm" data-compare="{{ match.sources[0].url }}">Compare with online image</button>
-            <a href="{{ url_for('main.analyze', url=match.sources[0].url) }}" class="btn btn--sm" data-analyzing>Analyze source</a>
-            {% if match.local and match.local.crop_box %}
-            <form action="{{ url_for('main.analyze_matched_region') }}" method="post" data-analyzing>
+    {% else %}
+    <p>Someone checked a picture with the same content, possibly you. Nobody left a record, vote or checker report on it.</p>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
+{% if containments %}
+<details class="result-row" id="contained-regions" data-state="found">
+  <summary>
+    {{ icon("scan", "finding-icon") }}
+    <span class="result-label">
+      <span class="result-title">Parts seen before</span>
+      <span class="result-text">{{ containments|length }} part{{ "s" if containments|length != 1 }} of this picture {{ "were" if containments|length != 1 else "was" }} checked separately.</span>
+    </span>
+    {{ icon("chevron", "check__chevron") }}
+  </summary>
+  <div class="result-body">
+    <table class="contained-regions-table">
+      <thead>
+        <tr>
+          <th scope="col">Part</th>
+          <th scope="col">What we know</th>
+          <th scope="col"><span class="sr-only">Action</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for region in containments %}
+        <tr>
+          <td>Part {{ loop.index }}<br class="tech-only" /><code class="tech-only">{{ '%.3f'|format(region.crop_box[0]) }}, {{ '%.3f'|format(region.crop_box[1]) }}, {{ '%.3f'|format(region.crop_box[2]) }}, {{ '%.3f'|format(region.crop_box[3]) }}</code></td>
+          <td>
+            {{ region.vote_real }} real · {{ region.vote_edited }} AI-edited · {{ region.vote_ai }} AI-made<br />
+            <span class="faint">{% if region.fact_count %}{{ region.fact_count }} record{{ "s" if region.fact_count != 1 }}{% else %}No records{% endif %}</span>
+          </td>
+          <td>
+            <form action="{{ url_for('main.crop_analysis', analysis_id=analysis_id) }}" method="post" data-analyzing>
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-              <input type="hidden" name="image_url" value="{{ match.sources[0].url }}" />
-              <input type="hidden" name="crop_left" value="{{ match.local.crop_box[0] }}" />
-              <input type="hidden" name="crop_top" value="{{ match.local.crop_box[1] }}" />
-              <input type="hidden" name="crop_width" value="{{ match.local.crop_box[2] }}" />
-              <input type="hidden" name="crop_height" value="{{ match.local.crop_box[3] }}" />
-              <input type="hidden" name="parent_registry_id" value="{{ match.image_id }}" />
-              <button type="submit" class="btn btn--sm">Analyze matching region</button>
+              <input type="hidden" name="crop_left" value="{{ region.crop_box[0] }}" />
+              <input type="hidden" name="crop_top" value="{{ region.crop_box[1] }}" />
+              <input type="hidden" name="crop_width" value="{{ region.crop_box[2] }}" />
+              <input type="hidden" name="crop_height" value="{{ region.crop_box[3] }}" />
+              <button type="submit" class="btn btn--sm" data-select-region="region-contained-{{ loop.index }}">Select on image</button>
             </form>
-            {% endif %}
-          </div>
-          {% endif %}
-        </article>
+          </td>
+        </tr>
         {% endfor %}
-      </div>
-      {% if match_count > 3 %}
-      <button type="button" class="btn btn--sm btn--ghost" onclick="this.previousElementSibling.classList.remove('is-capped'); this.remove();">
-        Show all {{ match_count }} matches
-      </button>
-      {% endif %}
-    </div>
-  </details>
-  {% endif %}
-  {% if containments %}
-  <details class="check" id="contained-regions" data-state="found">
-    <summary class="check__head">
-      <span class="check__title"><span class="check__name">Parts seen before</span></span>
-      <span class="check__summary">This image contains regions that match previously analyzed images.</span>
-      <span class="check__status">{{ status_pill("FOUND", "contained") }}</span>
-      {{ icon("chevron", "check__chevron") }}
-    </summary>
-    <div class="check__body">
-      <table class="contained-regions-table">
-        <thead>
-          <tr>
-            <th scope="col">
-              <span class="tech-only">Normalized crop (x, y, w, h)</span>
-              <span class="friendly-only">Region</span>
-            </th>
-            <th scope="col">Previous checks</th>
-            <th scope="col"><span class="sr-only">Action</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for region in containments %}
-          <tr>
-            <td>
-              <code class="tech-only">{{ '%.3f'|format(region.crop_box[0]) }}, {{ '%.3f'|format(region.crop_box[1]) }}, {{ '%.3f'|format(region.crop_box[2]) }}, {{ '%.3f'|format(region.crop_box[3]) }}</code>
-              <span class="friendly-only">Region {{ loop.index }}</span>
-            </td>
-            <td>
-              {{ region.vote_real }} real · {{ region.vote_edited }} edited · {{ region.vote_ai }} AI<br />
-              <span class="faint">{% if region.fact_count %}{{ region.fact_count }} provenance fact{{ "s" if region.fact_count != 1 }}{% else %}No provenance facts yet{% endif %}</span>
-            </td>
-            <td>
-              <form action="{{ url_for('main.crop_analysis', analysis_id=analysis_id) }}" method="post" data-analyzing>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <input type="hidden" name="crop_left" value="{{ region.crop_box[0] }}" />
-                <input type="hidden" name="crop_top" value="{{ region.crop_box[1] }}" />
-                <input type="hidden" name="crop_width" value="{{ region.crop_box[2] }}" />
-                <input type="hidden" name="crop_height" value="{{ region.crop_box[3] }}" />
-                <button type="submit" class="btn btn--sm" data-select-region="region-contained-{{ loop.index }}">Select on image</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </details>
-  {% endif %}
-</div>
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}

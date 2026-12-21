@@ -2,7 +2,7 @@
 <section class="welcome" id="start" {% if analysis_id %}hidden{% endif %}>
   <header class="welcome-copy">
     <h1>Check an image</h1>
-    <p class="intro">Look for editing history, camera and AI tool settings, and similar images.</p>
+    <p class="intro">See what a picture's file says about where it came from.</p>
   </header>
   <form action="{{ url_for('main.analyze') }}" data-stream="{{ url_for('main.check') }}" method="post" enctype="multipart/form-data" id="analyze-form" data-intake>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -17,18 +17,24 @@
       </div>
       <div class="link-entry">
         <label for="image_url">{{ icon("link") }}<span class="sr-only">Image link</span></label>
-        <input class="field" type="url" id="image_url" name="image_url" placeholder="Paste image link" autocomplete="off" />
+        <input class="field" type="text" inputmode="url" id="image_url" name="image_url" placeholder="Paste image link" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="start-error" />
         <button type="submit" class="btn">Check link</button>
       </div>
+      <p class="field-error" id="start-error" role="alert" hidden></p>
     </div>
-    <div class="privacy">
-      <label class="switch"><input type="checkbox" role="switch" id="private" aria-describedby="privacy-note" name="private" value="1" /> Private check</label>
-      <span id="privacy-note">Standard checks save the image for sharing and matching.</span>
-    </div>
+    <fieldset class="privacy">
+      <legend class="sr-only">What happens to the image</legend>
+      <label><input type="radio" name="private" value="0" checked />
+        <span><strong>Save and share</strong>
+        <small>You get a link to the report. We keep the image and use it to recognize copies.</small></span></label>
+      <label><input type="radio" name="private" value="1" id="private" />
+        <span><strong>Private</strong>
+        <small>Our server checks the image, then forgets it. No link, and closing the page erases the result.</small></span></label>
+    </fieldset>
   </form>
   <div class="examples">
     <h2>Try an example</h2>
-    {% for file, label, detail in [('infrared_tree', 'Signed image', 'See who signed the file'), ('bottle', 'AI tool settings', 'See how it was made')] %}
+    {% for file, label, detail in [('infrared_tree', 'Signed image', 'See who signed it and what they said'), ('bottle', 'AI tool details', 'See the words used to make it')] %}
     <button type="button" class="btn example" data-sample="{{ url_for('static', filename='info_images/' ~ file ~ '.png') }}">
       <img loading="lazy" src="{{ url_for('main.sample_thumbnail', name=file, size='guide') }}" alt="" width="80" height="80"/>
       <span>{{ label }}<small>{{ detail }}</small></span> {{ icon("arrow-right") }}

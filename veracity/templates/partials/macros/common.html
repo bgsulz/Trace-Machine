@@ -1,6 +1,6 @@
 {% macro distant_match_callout(count, label) %}
 <p class="notice notice--info">
-  <strong>{{ count }} similar image{{ "s" if count != 1 else "" }} {{ "carry" if count != 1 else "carries" }} {{ label }}.</strong>
+  <strong>{{ count }} similar image{{ "s" if count != 1 else "" }} {{ "have" if count != 1 else "has" }} {{ label }}.</strong>
   <a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a>
 </p>
 {% endmacro %}

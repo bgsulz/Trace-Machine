@@ -62,6 +62,12 @@ def remember_owner(analysis_id: str) -> None:
     session[_OWNED_SESSION_KEY] = (owned + [analysis_id])[-_OWNED_LIMIT:]
 
 
+def is_owner(analysis_id: str) -> bool:
+    from flask import session
+
+    return analysis_id in session.get(_OWNED_SESSION_KEY, [])
+
+
 def may_check(analysis_id: str, metadata: dict[str, Any]) -> bool:
     """Whether this visitor may send the image to OpenAI.
 
@@ -69,13 +75,11 @@ def may_check(analysis_id: str, metadata: dict[str, Any]) -> bool:
     can only be sent by the session that uploaded them, so sharing a
     permalink doesn't let others forward someone's private upload.
     """
-    from flask import session
-
     if not is_configured():
         return False
     if metadata.get("source") == "url" and metadata.get("public_url"):
         return True
-    return analysis_id in session.get(_OWNED_SESSION_KEY, [])
+    return is_owner(analysis_id)
 
 
 def api_key() -> str:

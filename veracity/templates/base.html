@@ -35,7 +35,7 @@
         <nav class="site-nav" aria-label="Primary">
           <a href="{{ url_for('main.index') }}" {% if endpoint in ["main.index", "main.view_analysis"] %}class="active-check" aria-current="page"{% else %}class="return-check"{% endif %}>{{ icon("scan") }}Check an image</a>
           <a href="{{ url_for('main.history') }}" {% if endpoint == "main.history" %}aria-current="page"{% endif %}>{{ icon("history") }}History</a>
-          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>{{ icon("layers") }}Batch check</a>
+          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit", "main.batch_view") %}aria-current="page"{% endif %}>{{ icon("layers") }}Batch check</a>
           <a href="{{ url_for('main.analyzer_info') }}" {% if endpoint == "main.analyzer_info" %}aria-current="page"{% endif %}>{{ icon("info") }}How it works</a>
           <button type="button" id="options-link" aria-haspopup="dialog" aria-label="Settings">
             {{ icon("sliders") }}<span class="nav-label">Settings</span>
@@ -62,7 +62,7 @@
 
     <dialog id="options-modal" class="dialog" aria-labelledby="options-title">
       <div class="dialog__head">
-        <h2 id="options-title" class="eyebrow">Settings</h2>
+        <h2 id="options-title">Settings</h2>
         <button type="button" class="btn btn--sm" id="options-modal-close">Close</button>
       </div>
       <div class="dialog__body">
@@ -76,13 +76,13 @@
         </fieldset>
         <label class="switch">
           <input type="checkbox" role="switch" id="tech-mode-checkbox" data-tech-toggle />
-          <span>Technical details<small>Show hashes, raw data, and debug information in reports</small></span>
+          <span>Technical details<small>Add raw data, hashes and exact tool names to every report</small></span>
         </label>
       </div>
     </dialog>
 
     <div id="drop-overlay" class="overlay" hidden>
-      <div class="overlay__drop">Drop image to analyze</div>
+      <div class="overlay__drop">Drop to check <small id="drop-note"></small></div>
     </div>
 
     <div id="toast-container" aria-live="polite" aria-atomic="true"
@@ -90,6 +90,6 @@
       {% if messages %}data-initial='{{ messages | tojson }}'{% endif %}
       {% endwith %}></div>
 
-    {% block body_scripts %}{% endblock %}
+    {% block body_scripts %}<script type="module" src="{{ url_for('static', filename='js/anywhere.js') }}"></script>{% endblock %}
   </body>
 </html>

@@ -1126,7 +1126,7 @@ def test_run_c2pa_sets_similar_when_neighbors_have_facts(monkeypatch):
     assert matches[0]["fact_data"] == "Signed by Example Corp"
 
 
-def test_run_c2pa_ignores_self_neighbor_fact(monkeypatch):
+def test_run_c2pa_reports_a_record_on_a_matching_copy(monkeypatch):
     context = AnalysisContext(
         image_bytes=b"payload",
         phash="0011ffaa0011ffaa",
@@ -1157,9 +1157,16 @@ def test_run_c2pa_ignores_self_neighbor_fact(monkeypatch):
 
     result = c2pa_analyzer.run_c2pa(context)
 
-    assert result["status"] == "NOT FOUND"
-    assert result["data"]["has_distant_matches"] is False
-    assert result["data"]["matches"] == []
+    # The registry entry covers every copy with these pixels. This file has no
+    # record, so an earlier copy must have left the fact.
+    assert result["status"] == "SIMILAR"
+    assert result["data"]["matches"][0]["is_self_match"]
+
+    # Blank images all share a hash. They must never inherit a record.
+    context.phash = context.neighbors[0].phash = "8000000000000000"
+    blank = c2pa_analyzer.run_c2pa(context)
+    assert blank["status"] == "NOT FOUND"
+    assert blank["data"]["matches"] == []
 
 
 def test_build_vote_breakdown_handles_zero_totals():

@@ -25,7 +25,7 @@ def test_analyze_with_file_upload(client, app):
     resp = client.post("/analyze", data=data, content_type="multipart/form-data", follow_redirects=True)
     assert resp.status_code == 200
     # result template header
-    assert b"Provenance Report" in resp.data
+    assert b'id="report-title"' in resp.data
     assert b"Digital Signature (C2PA)" in resp.data
     assert b"hx-get" in resp.data
 
@@ -94,7 +94,7 @@ def test_analyze_url_creates_image_source(client, app, monkeypatch):
 
     resp = client.get("/analyze?url=https://example.com/image.png", follow_redirects=True)
     assert resp.status_code == 200
-    assert b"Provenance Report" in resp.data
+    assert b'id="report-title"' in resp.data
 
     from veracity.models import ImageSource
 
@@ -465,7 +465,7 @@ def test_analyze_upload_redirects_to_permalink(client):
     page = client.get(resp.headers["Location"])
     assert page.status_code == 200
     body = page.data.decode("utf-8")
-    assert "Provenance Report" in body
+    assert 'id="report-title"' in body
     # The image is served by URL rather than inlined as base64.
     assert f"/analysis/{match.group(1)}/raw" in body
     assert "data:image/png;base64" not in body
@@ -477,6 +477,21 @@ def test_analyze_upload_redirects_to_permalink(client):
 def test_expired_permalink_redirects_home(client):
     resp = client.get("/analysis/deadbeef00000000")
     assert resp.status_code == 410
+    assert b"Check an image" in resp.data and b"See your history" in resp.data
+
+
+def test_missing_page_keeps_the_site_around_it(client):
+    resp = client.get("/no-such-page")
+    assert resp.status_code == 404
+    assert b"site-nav" in resp.data and b"Check an image" in resp.data
+
+
+def test_links_without_a_scheme_are_understood():
+    from veracity.ingestion import normalize_url
+
+    assert normalize_url(" example.com/a.jpg ") == "https://example.com/a.jpg"
+    assert normalize_url("http://example.com/a.jpg") == "http://example.com/a.jpg"
+    assert "://" not in normalize_url("hello there")
 
 
 def test_htmx_fragment_updates_overview_chip(client):

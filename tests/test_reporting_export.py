@@ -63,7 +63,7 @@ def test_result_page_links_export_actions(client):
     assert f"/analysis/{analysis_id}/export.json" in body
     assert f"/analysis/{analysis_id}/export.html" in body
     assert "Download JSON" in body
-    assert "Print Report" in body
+    assert "Print report" in body
 
 
 def test_export_json_has_expected_shape_and_types(client, app):
@@ -152,4 +152,4 @@ def test_export_routes_use_expired_analysis_response(client):
     for suffix in ("export.json", "export.html"):
         resp = client.get(f"/analysis/missing-analysis/{suffix}")
         assert resp.status_code == 410
-        assert resp.headers.get("Location", "").endswith("/")
+        assert b"Check an image" in resp.data

@@ -12,8 +12,8 @@ _MAX_HAMMING_DISTANCE = 4
 
 _SEGMENT_LABELS = {
     "real": "Real",
-    "edited": "AI-Edited",
-    "ai": "AI-Gen",
+    "edited": "AI-edited",
+    "ai": "AI-made",
 }
 
 
@@ -139,7 +139,7 @@ def run_human_consensus(context: AnalysisContext) -> dict[str, object]:
         summary = f"{total_votes} direct vote{'s' if total_votes != 1 else ''} recorded."
         status = "FOUND"
     else:
-        summary = "No community consensus yet."
+        summary = "No votes yet."
         status = "NOT FOUND"
 
     return {

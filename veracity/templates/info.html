@@ -1,19 +1,16 @@
 {% extends "base.html" %}
 {% block title %}How it works · Trace Machine{% endblock %}
 {% set guides = {
-  "c2pa": ("Editing history", "A camera or app can sign a record of how it made or changed an image. You can see who signed it, what they recorded and whether we could verify the signature. A signed record can't tell you if the scene was staged."),
-  "exif": ("File information", "Some files name a camera, an editing app or an AI tool. A file may even contain the words used to generate the image. These details can be changed or removed."),
-  "invisible": ("Hidden watermarks", "Some tools leave a pattern in the pixels. Trace Machine can read a few kinds of these marks. Other marks need a separate check with the company that made the tool."),
-  "synthid": ("Checks by AI providers", "You can send an image to a provider to check for its own marks. Reports from other people are labeled separately from automated results. A check on a similar image applies to that copy."),
-  "human": ("Community opinions", "People can share their best guess about an image. Votes may include close copies. They are kept separate from what we found in the file.")
+  "c2pa": "A camera or app can sign a record of how it made or changed an image. You can see who signed it, what they recorded and whether we could verify the signature. A signed record can't tell you if the scene was staged.",
+  "exif": "Some files name a camera, an editing app or an AI tool. A file may even contain the words used to generate the image. These details can be changed or removed.",
+  "invisible": "Some tools leave a pattern in the pixels. Trace Machine can read a few kinds of these marks. Other marks need a separate check with the company that made the tool.",
+  "synthid": "Google, OpenAI and Meta have free checkers that recognize images made with their own AI. You open one, give it the image and tell us what it said. Answers from people are labeled separately from automatic results.",
+  "human": "People can share their best guess about an image. Votes may include matching copies. They never change what we report about the file."
 } %}
 {% set demos = {
   "c2pa": ("infrared_tree", "An infrared view of a tree on a hill", "OpenAI signed this image. Check it to see the record that came with it.", "Generated with gpt-image-1 in ChatGPT using “An infrared photo of a tree on a hill.”"),
   "exif": ("bottle", "A bottle", "ComfyUI saved the instructions it used to make this picture inside the file.", "This PNG embeds the ComfyUI prompt and workflow graph.")
 } %}
-{% macro heading(analyzer) -%}
-  <span class="friendly-only">{{ guides.get(analyzer.slug, (analyzer.name,))[0] }}</span><span class="tech-only">{{ analyzer.name }}</span>
-{%- endmacro %}
 {% block content %}
 <header class="page-head">
   <div>
@@ -27,7 +24,7 @@
     <h2 class="info-toc__title">Checks</h2>
     <ol>
       {% for analyzer in analyzers %}
-      <li><a href="#info-{{ analyzer.slug }}">{{ heading(analyzer) }}</a></li>
+      <li><a href="#info-{{ analyzer.slug }}">{{ check_title(analyzer.slug, analyzer.name) }}</a></li>
       {% endfor %}
       <li><a href="#info-privacy">Privacy</a></li>
     </ol>
@@ -36,8 +33,9 @@
     {% for analyzer in analyzers %}
     {% set info_id = "info-" ~ analyzer.slug %}
     <article class="info-article" id="{{ info_id }}">
-      <h2>{{ heading(analyzer) }}</h2>
-      <p class="friendly-only">{{ guides.get(analyzer.slug, (analyzer.name, analyzer.tooltip))[1] }}</p>
+      <h2>{{ check_title(analyzer.slug, analyzer.name) }}</h2>
+      <p class="tech-only faint">{{ analyzer.name }}</p>
+      <p class="friendly-only">{{ guides.get(analyzer.slug, analyzer.tooltip) }}</p>
       <div class="tech-only stack">
         {% include "partials/analyzer_infos/" ~ info_id ~ ".html" %}
       </div>
@@ -58,9 +56,10 @@
     {% endfor %}
     <article class="info-article" id="info-privacy">
       <h2>Privacy</h2>
-      <p>Standard checks, including batches, save the image and report on the server for matching and sharing. Anyone with the report link can see the image.</p>
-      <p><strong>History</strong> remembers the last 20 images on this browser. Checking the same file again moves it to the top. Removing a link leaves the shared report available.</p>
-      <p>Choose <strong>Private check</strong> before selecting an image. The server checks the image and any crops without saving a report or adding them to matching or history. Checking a link still contacts the image host.</p>
+      <p><strong>Save and share</strong> keeps the image and report on the server. Anyone with the link can see the image. We also keep a fingerprint of it, so later copies can be recognized. Batch checks always work this way.</p>
+      <p><strong>Private</strong> checks the image and any crops, then forgets them. Nothing is added to matching or history. Checking a link still contacts the website that hosts the image.</p>
+      <p>You can <strong>delete</strong> an image from its report or from History, in the browser that checked it. The image and report are erased. The fingerprint and any votes stay.</p>
+      <p><strong>History</strong> remembers the last 20 images in this browser. Checking the same file again moves it to the top.</p>
     </article>
   </div>
 </div>

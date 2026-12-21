@@ -45,8 +45,8 @@ _SHORT_NAMES: dict[str, str] = {
     "c2pa": "C2PA",
     "exif": "Metadata",
     "invisible": "Watermarks",
-    "synthid": "Portals",
-    "human": "Community",
+    "synthid": "Checkers",
+    "human": "Votes",
     "distant": "Similar images",
     "contained": "Contained regions",
 }

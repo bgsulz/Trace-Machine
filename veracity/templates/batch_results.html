@@ -1,33 +1,55 @@
 {% extends "base.html" %}
 {% from "partials/macros/ui.html" import icon %}
 {% block title %}Batch results · Trace Machine{% endblock %}
-
 {% block head_extra %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/mini.css') }}" />
 {% endblock %}
-
 {% block content %}
-{% set failed = results | selectattr("error") | list | length %}
-{% set analyzed = results | length - failed %}
+{% set clues, failed, quiet = [], [], [] %}
+{% for item in results %}
+{% set _ = (failed if item.error else clues if item.summary.clue else quiet).append((loop.index, item)) %}
+{% endfor %}
+{% set checked = clues|length + quiet|length %}
 <header class="page-head">
   <div>
-    <h1>Batch Results ({{ results|length }} image{{ 's' if results|length != 1 else '' }})</h1>
-    <p>A quick pass over each image. Open the full analysis for portal checks, similar images, and details.</p>
+    <h1>Batch results</h1>
   </div>
-  <a href="{{ url_for('main.batch') }}" class="btn">{{ icon("arrow-left") }} New batch</a>
+  <div class="cluster">
+    {% if batch_id %}
+    <button type="button" class="btn" data-copy="{{ url_for('main.batch_view', batch_id=batch_id, _external=True) }}" data-copy-message="Link copied. Anyone with it can see these images.">{{ icon("link") }} Copy batch link</button>
+    <a class="btn tech-only" href="{{ url_for('main.batch_csv', batch_id=batch_id) }}">{{ icon("download") }} Download CSV</a>
+    {% endif %}
+    <a href="{{ url_for('main.batch') }}" class="btn">{{ icon("arrow-left") }} New batch</a>
+  </div>
 </header>
-
 <div class="batch-summary">
-  <p class="batch-summary__counts">
-    <span><strong>{{ analyzed }}</strong> analyzed</span>
-    {% if failed %}<span class="batch-summary__failed"><strong>{{ failed }}</strong> failed</span>{% endif %}
-  </p>
-  {% include "partials/batch_legend.html" %}
+  <p>{{ clues|length }} of {{ checked }} image{{ "s" if checked != 1 }} contain{{ "s" if checked == 1 }} clues.{% if failed %} {{ failed|length }} couldn't be checked.{% endif %}{% if missing %} {{ missing }} {{ "aren't" if missing != 1 else "isn't" }} shown because {{ "they were" if missing != 1 else "it was" }} deleted or couldn't be checked.{% endif %}</p>
+  <label class="switch"><input type="checkbox" role="switch" data-tech-toggle /> Technical details</label>
 </div>
-<ol class="batch-grid">
-  {% for item in results %}
-  {% set index = loop.index %}
-  <li>{% include "partials/batch_card.html" %}</li>
-  {% endfor %}
-</ol>
+<div id="batch-saved"{% if batch_id %} data-batch="{{ batch_id }}"{% endif %}>
+  <ol class="batch-grid">
+    {% for index, item in clues + failed %}<li>{% include "partials/batch_card.html" %}</li>{% endfor %}
+  </ol>
+  {% if quiet %}
+  <details class="batch-quiet" {% if not clues %}open{% endif %}>
+    <summary>{{ quiet|length }} image{{ "s" if quiet|length != 1 }} with no clues</summary>
+    <ol class="batch-grid">
+      {% for index, item in quiet %}<li>{% include "partials/batch_card.html" %}</li>{% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}
+{% block body_scripts %}
+{{ super() }}
+<script>
+  // Put back the filenames this tab knows. The saved batch doesn't store them.
+  try {
+    const names = JSON.parse(sessionStorage.getItem("trace-machine-names") || "{}");
+    for (const card of document.querySelectorAll("[data-report]")) {
+      const label = card.querySelector("[data-name]");
+      if (label && names[card.dataset.report]) label.textContent = label.title = names[card.dataset.report];
+    }
+  } catch {}
+</script>
 {% endblock %}

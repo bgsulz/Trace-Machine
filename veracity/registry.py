@@ -12,6 +12,7 @@ from sqlalchemy.orm import joinedload, load_only
 
 from . import db
 from .analyzers.context import AnalysisContext
+from .analyzers.hash_utils import is_distinctive
 from .matching import (
     FEATURE_VERSION,
     LocalFeaturePayload,
@@ -107,7 +108,12 @@ def prepare_analysis_context(image_bytes: bytes) -> AnalysisContext:
     phash_str = str(target_phash)
     whash_str = str(target_whash)
 
-    registry_entry = _get_or_create_registry_entry(phash_str, whash_str)
+    registry_entry = ImageRegistry.query.filter_by(phash=phash_str).first()
+    first_seen = None
+    if registry_entry is None:
+        registry_entry = _get_or_create_registry_entry(phash_str, whash_str)
+    elif is_distinctive(phash_str):
+        first_seen = registry_entry.created_at
 
     local_tuning = LocalMatchTuning()
     query_feature_cache: dict[str, LocalFeaturePayload] = {}
@@ -189,6 +195,7 @@ def prepare_analysis_context(image_bytes: bytes) -> AnalysisContext:
         neighbors=neighbors,
         width=width,
         height=height,
+        first_seen=first_seen,
     )
 
 

@@ -8,13 +8,17 @@
 <header class="page-head">
   <div>
     <h1 id="batch-title" tabindex="-1">Batch check</h1>
-    <p id="batch-intro">Check up to {{ limit }} images at once. Images and reports are saved for sharing and matching.</p>
+    <p id="batch-intro">Check up to {{ limit }} images at once. Images are saved, and you get a link to the results. For a private check, use Check an image.</p>
   </div>
-  <a class="btn" id="new-batch" href="{{ url_for('main.batch') }}" hidden>{{ icon("arrow-left") }} New batch</a>
+  <div class="cluster" id="batch-actions" hidden>
+    <button type="button" class="btn" id="batch-link" data-copy="" data-copy-message="Link copied. Anyone with it can see these images." hidden>{{ icon("link") }} Copy batch link</button>
+    <a class="btn tech-only" id="batch-csv" hidden>{{ icon("download") }} Download CSV</a>
+    <a class="btn" href="{{ url_for('main.batch') }}">{{ icon("arrow-left") }} New batch</a>
+  </div>
 </header>
 
 <form class="batch-entry" id="batch-form" action="{{ url_for('main.batch_submit') }}" method="post"
-      enctype="multipart/form-data" data-endpoint="{{ url_for('main.batch_item') }}"
+      enctype="multipart/form-data" data-endpoint="{{ url_for('main.batch_item') }}" data-save="{{ url_for('main.batch_save') }}"
       data-limit="{{ limit }}" data-max-bytes="{{ max_bytes }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
   <div class="batch-form">
@@ -47,9 +51,13 @@
   <progress id="batch-progress" aria-label="Images checked"></progress>
   <div class="batch-summary">
     <p id="batch-summary" role="status"></p>
-    {% include "partials/batch_legend.html" %}
+    <label class="switch"><input type="checkbox" role="switch" data-tech-toggle /> Technical details</label>
   </div>
   <ol class="batch-grid" id="batch-grid"></ol>
+  <details class="batch-quiet" id="batch-quiet" hidden>
+    <summary></summary>
+    <ol class="batch-grid"></ol>
+  </details>
 </section>
 <template id="batch-row">
   <li class="batch-row">

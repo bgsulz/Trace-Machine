@@ -35,7 +35,7 @@ def test_crop_endpoint_creates_containment(client, app):
     }
     resp = client.post(f"/analysis/{analysis_id}/crop", data=crop_data, follow_redirects=True)
     assert resp.status_code == 200
-    assert b"Provenance Report" in resp.data
+    assert b'id="report-title"' in resp.data
 
     from veracity.models import ImageContainment
 
@@ -59,7 +59,7 @@ def test_crop_rejects_tiny_selection(client, app):
     }
     resp = client.post(f"/analysis/{analysis_id}/crop", data=crop_data, follow_redirects=True)
     assert resp.status_code == 200
-    assert b"Provenance Report" in resp.data
+    assert b'id="report-title"' in resp.data
 
     from veracity.models import ImageContainment
 
@@ -100,7 +100,7 @@ def test_containment_section_shows_for_known_child(client, app):
     resp_second = client.post("/analyze", data=data, content_type="multipart/form-data", follow_redirects=True)
     assert resp_second.status_code == 200
     body = resp_second.data.decode("utf-8")
-    assert "This image contains regions that match previously analyzed images." in body
+    assert "Parts seen before" in body
     assert "contained-regions-table" in body
 
 
@@ -141,7 +141,7 @@ def test_analyze_matched_region_creates_containment(client, app, monkeypatch):
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert b"Provenance Report" in resp.data
+    assert b'id="report-title"' in resp.data
 
     from veracity.models import ImageContainment
 

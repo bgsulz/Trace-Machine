@@ -95,6 +95,30 @@ def local_match_payload(
     return payload
 
 
+def is_distinctive(phash: str | None) -> bool:
+    """Whether a hash says enough to call two images the same picture.
+
+    Detailed images set about half of the 64 bits. Blank and flat ones set
+    almost none, so unrelated blank images would all "match".
+    """
+    try:
+        return 8 <= int(phash or "", 16).bit_count() <= 56
+    except ValueError:
+        return False
+
+
+def current_facts(neighbor, analyzer: str) -> List[str]:
+    """Stored facts, without older wordings that a newer one extends."""
+    facts = [
+        str(fact.data) for fact in getattr(neighbor, "facts", None) or []
+        if getattr(fact, "analyzer", None) == analyzer
+    ]
+    return [
+        fact for fact in facts
+        if not any(other != fact and other.startswith(fact) for other in facts)
+    ]
+
+
 def extract_sources(neighbor, limit: int = 3) -> List[dict[str, str]]:
     sources: List[dict[str, str]] = []
     for src in getattr(neighbor, "sources", [])[:limit]:

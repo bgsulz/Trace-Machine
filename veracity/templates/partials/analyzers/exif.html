@@ -1,12 +1,7 @@
 {% set findings = row.data.findings %}
 {% set grouped = row.data.grouped_chunks or [] %}
-{% set friendly = row.data.friendly_summary or [] %}
 <div class="stack">
   {% if findings %}
-  <p class="notice">
-    Metadata can be freely added, edited, or removed. Treat these as clues about how the
-    image was made, not proof.
-  </p>
   <ul class="finding-list" role="list">
     {% for finding in findings %}
     <li>
@@ -69,15 +64,6 @@
     </li>
     {% endfor %}
   </ul>
-  {% endif %}
-
-  {% if friendly %}
-  <dl class="kv">
-    {% for item in friendly %}
-    <dt>{{ item.label }}</dt>
-    <dd>{{ item.value }}</dd>
-    {% endfor %}
-  </dl>
   {% endif %}
 
   {% if grouped %}

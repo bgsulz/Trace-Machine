@@ -195,7 +195,7 @@ class TestSuggestedCrop:
         assert box is not None
         assert box[3] < 1.0  # the banner is excluded
         assert 'data-select-region="region-suggested"' in body
-        assert "Use suggested crop" in body
+        assert "Check just the picture" in body
 
     def test_no_suggestion_for_clean_image(self, client):
         data = {"file": (io.BytesIO(_make_banner_image()), "clean.png"), "image_url": ""}
@@ -203,7 +203,7 @@ class TestSuggestedCrop:
         assert resp.status_code == 200
         body = resp.data.decode("utf-8")
         assert _suggested_box(body) is None
-        assert "Use suggested crop" not in body
+        assert "Check just the picture" not in body
 
     def test_cropping_to_suggestion_links_containment(self, client, app):
         # gradient_background gives non-trivial entropy (crop validator) while
@@ -219,7 +219,7 @@ class TestSuggestedCrop:
         )
         assert resp.status_code == 200
         body = resp.data.decode("utf-8")
-        assert "Provenance Report" in body
+        assert 'id="report-title"' in body
         # A cropped result doesn't suggest cropping again.
         assert _suggested_box(body) is None
 

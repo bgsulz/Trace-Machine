@@ -5,7 +5,7 @@
 <header class="page-head">
   <div>
     <h1>History</h1>
-    <p>The last 20 images checked or opened in this browser. Private checks stay out of history.</p>
+    <p>The last 20 images checked or opened in this browser. Private checks are never listed.</p>
   </div>
   <button class="btn" id="clear-recent" hidden>Clear history</button>
 </header>
@@ -21,11 +21,24 @@
     <a class="history-report">
       <span class="history-preview"><img loading="lazy" alt="" /></span>
       <strong></strong>
+      <span class="history-facts"></span>
       <time></time>
-      <span class="history-open">Open report {{ icon("arrow-right") }}</span>
     </a>
+    <div class="history-crops" hidden><span>Crops</span></div>
     <button class="btn btn--sm">Remove</button>
   </li>
 </template>
+<dialog id="remove-dialog" class="dialog" aria-labelledby="remove-title">
+  <header class="dialog__head"><h2 id="remove-title">Remove this image?</h2></header>
+  <form method="dialog" class="dialog__body">
+    <p id="remove-text"></p>
+    <input type="hidden" id="history-csrf" value="{{ csrf_token() }}" />
+    <div class="cluster">
+      <button class="btn btn--danger" value="delete" id="remove-delete">Delete the saved image too</button>
+      <button class="btn" value="forget">Only remove it from this list</button>
+      <button class="btn" value="">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <p class="muted" id="history-note" role="status"></p>
 {% endblock %}

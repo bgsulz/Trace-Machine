@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/macros/ui.html" import icon %}
-{% block title %}Provenance Report · Trace Machine{% endblock %}
+{% block title %}{{ summarize(rows, crop=crop_box).headline if rows else "Report" }} · Trace Machine{% endblock %}
 {% block content %}
-<div id="check-error" class="notice" role="alert" hidden></div>
 {% include "partials/analyzer_form.html" %}
 <section id="workspace" {% if not analysis_id %}hidden{% else %}data-recent='{{ recent | tojson }}'{% endif %} data-id="{{ analysis_id or '' }}" data-crop="{{ '1' if crop_box else '0' }}">
   <div class="workspace-bar">
@@ -10,6 +9,7 @@
     <span id="private-label" hidden>Private check</span>
     <div class="cluster" id="report-actions">{% include "partials/report_actions.html" %}</div>
   </div>
+  <div id="check-error" class="notice" role="alert" hidden></div>
   <div class="report-layout">
     <aside class="report-media" aria-label="Image viewer">
       <figure class="specimen" id="viewer">
@@ -31,7 +31,7 @@
           <button type="button" class="btn" id="crop-start">{{ icon("crop") }} Crop</button>
           <button type="button" class="btn" id="zoom">{{ icon("search") }} <span>Zoom in</span></button>
           <button type="button" class="btn" id="compare">{{ icon("layers") }} Compare</button>
-          <button type="button" class="btn" data-select-region="region-suggested" {% if not auto_crop or not auto_crop.has_overlay %}hidden{% endif %}>{{ icon("scan") }} <span id="suggestion-label">{% if auto_crop and auto_crop.has_overlay %}Use suggested crop{% endif %}</span></button>
+          <span class="muted" id="crop-small" hidden>Too small to crop.</span>
         </div>
         <div id="crop-active" hidden>
           <div class="media-toolbar">
@@ -39,7 +39,7 @@
             <button type="submit" class="btn btn--primary" id="crop-submit">Check selection</button>
             <button type="button" class="btn" id="crop-clear">Cancel</button>
           </div>
-          <p class="crop-help">Drag the corners to resize. Use arrow keys to move or Shift + arrows to resize.</p>
+          <p class="crop-help">Drag the corners to resize.<span class="crop-help__keys"> Use arrow keys to move or Shift + arrows to resize.</span></p>
         </div>
       </form>
       <nav id="trail" aria-label="Original and crops" hidden></nav>
@@ -47,27 +47,21 @@
     </aside>
     <section class="report" aria-labelledby="report-title">
       <div class="report-heading">
-        <header class="report-head">
-          <h1 id="report-title" tabindex="-1">What we found</h1>
-          <label class="switch report-tech-toggle">
-            <input type="checkbox" role="switch" data-tech-toggle />Technical details
-          </label>
-        </header>
+        <h1 id="report-title" tabindex="-1">{{ summarize(rows, crop=crop_box).headline if rows else "What we found" }}</h1>
         <div id="check-progress" hidden>
           <span id="check-status" role="status"></span>
           <progress id="check-count" aria-label="Checks completed" hidden></progress>
         </div>
+        <div id="summary">{% if rows %}{% include "partials/summary.html" %}{% endif %}</div>
       </div>
       <section class="file-section" aria-labelledby="file-title">
         <p class="scope-note" id="crop-note" {% if not crop_box %}hidden{% endif %}>This is a new file made from the selected area. Its editing history and file details can differ from the original.</p>
-        <p class="scope-note" id="private-note" hidden>Private checks cover the file itself. Matching, online checks, votes and saved reports are off.</p>
-        <h2 id="file-title">In this file</h2>
-        <div id="file-checks">
-          {% for row in (rows or {}).values() if row.slug not in ["synthid", "human"] %}
-            {% include "partials/analyzer_row.html" %}
-          {% endfor %}
-        </div>
-        <p class="scope-note" id="no-clues" hidden>Sharing an image can strip away clues. If you have the original file, try checking that too.</p>
+        <p class="scope-note" id="private-note" hidden><strong>Closing this page erases this check.</strong> Nothing was saved, so there's no link, matching or voting.</p>
+        <header class="section-head">
+          <h2 id="file-title">In this file</h2>
+          <label class="switch report-tech-toggle"><input type="checkbox" role="switch" data-tech-toggle />Technical details</label>
+        </header>
+        <div id="file-checks">{% if rows %}{% include "partials/file_checks.html" %}{% endif %}</div>
         <div id="matches">{% if analysis_id %}{% include "partials/analysis_table.html" %}{% endif %}</div>
       </section>
       <div id="other-sources" {% if not analysis_id %}hidden{% endif %}>
@@ -78,8 +72,8 @@
         </div>
         {% endfor %}
       </div>
-      <details class="tech-only overview" {% if not analysis_id %}hidden{% endif %}><summary>Check overview</summary>
-        <div id="overview">{% if rows %}{% with analyzer_summary=rows.values() %}{% include "partials/evidence_summary.html" %}{% endwith %}{% endif %}</div>
+      <details class="tech-only overview" {% if not analysis_id %}hidden{% endif %}><summary>Overview of every check</summary>
+        <div id="overview">{% if rows %}{% include "partials/evidence_summary.html" %}{% endif %}</div>
       </details>
     </section>
   </div>
@@ -89,14 +83,26 @@
     <h2 id="compare-title">Compare images</h2>
     <form method="dialog"><button class="btn btn--sm">Close</button></form>
   </header>
-  <div class="comparison">
-    <figure><img id="compare-left" alt="Current image" /><figcaption>Current image</figcaption></figure>
-    <figure id="compare-target"><img id="compare-right" alt="Second image" referrerpolicy="no-referrer" hidden /><figcaption id="compare-note" role="status"></figcaption></figure>
-  </div>
-  <div class="compare-actions">
+  <div class="compare-bar" id="compare-bar" hidden>
+    <div class="segmented" role="radiogroup" aria-label="View">
+      <label><input type="radio" name="compare-view" value="side" checked /> Side by side</label>
+      <label><input type="radio" name="compare-view" value="wipe" /> Slide between</label>
+    </div>
     <div class="cluster">
-      <button type="button" class="btn btn--primary" id="compare-file">Choose another image</button>
-      <input type="file" id="second-file" accept="image/*" hidden />
+      <button type="button" class="btn btn--sm" id="compare-zoom-out" disabled>Zoom out</button>
+      <button type="button" class="btn btn--sm" id="compare-zoom-in">Zoom in</button>
+    </div>
+  </div>
+  <div class="comparison" id="comparison" data-view="side">
+    <figure><div class="compare-frame"><div class="compare-pane"><img id="compare-left" alt="Current image" draggable="false" /></div></div><figcaption>Current image</figcaption></figure>
+    <figure id="compare-target"><div class="compare-frame"><div class="compare-pane"><img id="compare-right" alt="Second image" referrerpolicy="no-referrer" draggable="false" hidden /></div></div><figcaption id="compare-note" role="status"></figcaption></figure>
+  </div>
+  <label class="compare-slider" id="compare-slider" hidden><span>Current</span><input type="range" min="0" max="100" value="50" id="compare-wipe" aria-label="How much of the current image to show" /><span>Second image</span></label>
+  <div class="compare-actions">
+    <p id="compare-shapes" hidden>These pictures have different shapes, so they may not line up.</p>
+    <div class="cluster">
+      <button type="button" class="btn btn--primary" id="compare-file">Choose an image</button>
+      <input type="file" id="second-file" accept="image/*,.heic,.heif" hidden />
       <span class="compare-replace">Drop or paste an image or link to replace the second image.</span>
     </div>
     <details hidden>
@@ -105,6 +111,16 @@
     </details>
     <p class="muted">Files stay in this browser. Links load directly from the image host.</p>
   </div>
+</dialog>
+<dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
+  <header class="dialog__head"><h2 id="delete-title">Delete this image?</h2></header>
+  <form method="dialog" class="dialog__body">
+    <p id="delete-text"></p>
+    <div class="cluster">
+      <button class="btn btn--danger" value="delete">Delete</button>
+      <button class="btn" value="">Cancel</button>
+    </div>
+  </form>
 </dialog>
 {% endblock %}
 {% block body_scripts %}

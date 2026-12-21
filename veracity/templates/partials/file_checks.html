@@ -1,0 +1,22 @@
+{% from "partials/macros/ui.html" import icon %}
+{# Findings get their own row. Checks that came up empty share one. #}
+{% set shown, quiet = [], [] %}
+{% for slug, row in rows.items() if slug in file_check_slugs() %}
+{% set _ = (quiet if describe(row).state == "none" else shown).append(row) %}
+{% endfor %}
+{% for row in shown %}{% include "partials/analyzer_row.html" %}{% endfor %}
+{% if quiet|length == 1 %}
+{% with row=quiet[0] %}{% include "partials/analyzer_row.html" %}{% endwith %}
+{% elif quiet %}
+<details class="result-row quiet-checks" id="quiet-checks" data-state="none">
+  <summary>
+    {{ icon("check", "finding-icon") }}
+    <span class="result-label">
+      <span>{{ quiet|length }} checks found nothing</span>
+      <span class="result-text">{% for row in quiet %}{{ describe(row).title }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+    </span>
+    {{ icon("chevron", "check__chevron") }}
+  </summary>
+  <div>{% for row in quiet %}{% include "partials/analyzer_row.html" %}{% endfor %}</div>
+</details>
+{% endif %}

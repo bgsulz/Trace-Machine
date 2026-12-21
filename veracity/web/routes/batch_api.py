@@ -1,12 +1,18 @@
 from __future__ import annotations
 
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
+import csv
+import io
+from collections.abc import Callable
+
+from flask import Blueprint, abort, current_app, flash, jsonify, make_response, redirect, render_template, request, url_for
 
 from ... import csrf, limiter
 from ...services.analysis_service import history_entry, prepared_rows
-from ...services.batch_service import MAX_BATCH_ITEMS, check_item, process_batch
-from ...services.openai_verify_service import remember_owner
+from ...services.batch_service import MAX_BATCH_ITEMS, check_item, load_batch, process_batch, save_batch
 from ...services.lookup_service import lookup_urls
+from ...services.openai_verify_service import remember_owner
+from ...services.ownership import delete_key
+from ..findings import describe, summarize
 
 MAX_LOOKUP_URLS = 50
 
@@ -22,11 +28,22 @@ def _prepare_result(item):
     if analysis_id:
         if not item["url"]:
             remember_owner(analysis_id)
-        item["rows"] = prepared_rows(analysis_id, item["metadata"], mini=True)
+        _add_report(item)
         item["recent"] = history_entry(analysis_id, item["metadata"])
 
 
-def register_batch_api_routes(bp: Blueprint) -> None:
+def _add_report(item):
+    item["rows"] = prepared_rows(item["analysis_id"], item["metadata"], mini=True)
+    item["summary"] = summarize(item["rows"], crop=bool(item["metadata"].get("crop_box")))
+
+
+def _csv_cell(value):
+    """Spreadsheets run cells that start with these characters as formulas."""
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+def register_batch_api_routes(bp: Blueprint, expired_response: Callable[[], object]) -> None:
     @bp.route("/batch")
     def batch():
         return render_template("batch.html", limit=MAX_BATCH_ITEMS,
@@ -62,8 +79,53 @@ def register_batch_api_routes(bp: Blueprint) -> None:
         _prepare_result(item)
         return jsonify(
             html=render_template("partials/batch_card.html", item=item, index=index),
-            recent=item.get("recent"), error=item["error"],
+            recent=item.get("recent") and {**item["recent"], "key": delete_key(item["analysis_id"])},
+            error=item["error"],
         )
+
+    @bp.post("/batch/save")
+    @limiter.limit("20/minute")
+    def batch_save():
+        batch_id = save_batch(request.form.getlist("id"), request.form.get("failed", 0, type=int))
+        if not batch_id:
+            return jsonify(error="These results couldn't be saved."), 400
+        return jsonify(url=url_for("main.batch_view", batch_id=batch_id))
+
+    @bp.get("/batch/<batch_id>")
+    def batch_view(batch_id):
+        saved = load_batch(batch_id)
+        if saved is None:
+            return expired_response()
+        results, missing = saved
+        for item in results:
+            _add_report(item)
+        return render_template("batch_results.html", results=results, missing=missing, batch_id=batch_id)
+
+    @bp.get("/batch/<batch_id>.csv")
+    def batch_csv(batch_id):
+        saved = load_batch(batch_id)
+        if saved is None:
+            abort(404)
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["report", "source", "width", "height", "type", "summary", "detail",
+                         "signed_record", "details", "watermarks", "checkers", "votes", "phash", "sha256"])
+        for item in saved[0]:
+            _add_report(item)
+            meta, rows = item["metadata"], item["rows"]
+            writer.writerow(map(_csv_cell, [
+                url_for("main.view_analysis", analysis_id=item["analysis_id"], _external=True), item["url"],
+                meta.get("image_width"), meta.get("image_height"), meta.get("mime_type"),
+                item["summary"].headline, item["summary"].detail,
+                *(describe(rows[slug]).message if slug in rows else ""
+                  for slug in ("c2pa", "exif", "invisible", "synthid", "human")),
+                meta.get("phash"), meta.get("file_hash"),
+            ]))
+        # The byte order mark makes Excel read accents correctly.
+        response = make_response("\ufeff" + output.getvalue())
+        response.mimetype = "text/csv"
+        response.headers["Content-Disposition"] = f"attachment; filename=trace-machine-batch-{batch_id[:8]}.csv"
+        return response
 
     @bp.route("/api/lookup", methods=["POST"])
     @csrf.exempt

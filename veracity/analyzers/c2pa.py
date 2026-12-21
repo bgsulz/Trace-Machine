@@ -11,9 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from .. import db
 from ..models import ProvenanceFact
 from .context import AnalysisContext
-from .hash_utils import (
-    iter_neighbor_views,
-)
+from .hash_utils import current_facts, is_distinctive, iter_neighbor_views
 from ..ingestion import sniff_mime_type
 from ..safe_fetch import FetchError, UnsafeURLError, safe_get
 from .trust_assessment import build_trust_assessment, extract_validation_codes
@@ -243,7 +241,12 @@ def _run_c2pa_tool(image_bytes: bytes, *, allow_remote: bool = True) -> dict[str
     provenance_depth = len(ingredients) if isinstance(ingredients, list) else None
 
     assertions = _extract_assertions(active_manifest)
-    actions, origin_signals = _extract_actions_and_origin_signals(assertions)
+    actions, _ = _extract_actions_and_origin_signals(assertions)
+    history = _read_history(manifests, active_id)
+    origin_signals = sorted({
+        action["origin_signal"] for record in history if record["role"] == "image"
+        for action in record["actions"] if action.get("origin_signal")
+    })
     capture_details = _extract_capture_details(assertions)
     ingredient_summaries = _extract_ingredient_summaries(ingredients)
     validation_status = _collect_validation_status(
@@ -298,6 +301,8 @@ def _run_c2pa_tool(image_bytes: bytes, *, allow_remote: bool = True) -> dict[str
         "manifest_instance_id": str(active_manifest.get("instance_id") or ""),
         "assertion_labels": [entry["label"] for entry in assertions if entry["label"]],
         "actions": actions,
+        "history": history,
+        "ai_use": _ai_use(history),
         "capture_details": capture_details,
         "ingredients": ingredient_summaries,
         "validation_status": validation_status,
@@ -360,28 +365,30 @@ def run_c2pa(context: AnalysisContext) -> dict[str, object]:
             logger.exception("Failed to persist C2PA provenance fact")
 
     # 3. Build a list of nearby matches from provenance facts on neighbors.
+    # When this file has no record, its own registry entry counts too: that
+    # entry belongs to every copy with the same pixels, and re-saving a signed
+    # image strips the record. Flat images all hash alike, so they never count.
     matches: list[dict[str, object]] = []
+    include_copies = status == "NOT FOUND" and is_distinctive(context.phash)
 
-    for neighbor_view in iter_neighbor_views(context, include_self=False):
+    for neighbor_view in iter_neighbor_views(context, include_self=include_copies):
         neighbor = neighbor_view["neighbor"]
         phash = neighbor_view["phash"]
         if not phash:
             continue
 
         neighbor_whash_val = neighbor_view["whash"]
-        for fact in getattr(neighbor, "facts", []) or []:
-            if fact.analyzer != "c2pa":
-                continue
-
+        for fact in current_facts(neighbor, "c2pa"):
             matches.append(
                 {
                     "phash": phash,
+                    "is_self_match": neighbor_view["is_self_match"],
                     "whash": neighbor_whash_val,
                     "hash_display": neighbor_view["hash_display"],
                     "distance": neighbor_view["display_distance"],
                     "distance_phash": neighbor_view["phash_distance"],
                     "distance_whash": neighbor_view["whash_distance"],
-                    "fact_data": str(fact.data),
+                    "fact_data": fact,
                     "sources": neighbor_view["sources"],
                 }
             )
@@ -389,9 +396,13 @@ def run_c2pa(context: AnalysisContext) -> dict[str, object]:
     # If the tool itself found nothing but we have cached matches, adjust status.
     if status == "NOT FOUND" and matches:
         result["status"] = "SIMILAR"
-        result["summary"] = (
-            f"Found {len(matches)} visually similar image{'s' if len(matches) != 1 else ''} with C2PA metadata."
-        )
+        if any(match["is_self_match"] for match in matches):
+            result["summary"] = "No C2PA data in this file. A matching copy had some."
+        else:
+            count = len({match["phash"] for match in matches})
+            result["summary"] = (
+                f"Found {count} visually similar image{'s' if count != 1 else ''} with C2PA metadata."
+            )
 
     # Attach matches for the UI layer; always include the key for consistency.
     data = result.get("data") or {}
@@ -466,6 +477,68 @@ def _extract_actions_and_origin_signals(
                 actions.append(action_entry)
 
     return actions, sorted(source_signals)
+
+
+# A manifest can point to any number of others. Real files have a handful.
+_MAX_RECORDS = 40
+
+
+def _read_history(manifests: Any, active_id: Any) -> list[dict[str, Any]]:
+    """Every signed record behind an image, oldest first.
+
+    The newest record often only says "opened"; how the image was made sits in
+    a record it points to. ``parentOf`` leads to an earlier version of this
+    image. Anything else (a pasted-in picture) is only part of it, and an
+    ``inputTo`` reference isn't in the picture at all.
+    """
+    if not isinstance(manifests, dict):
+        return []
+    records: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    queue: list[tuple[Any, str]] = [(active_id, "image")]
+    while queue and len(records) < _MAX_RECORDS:
+        manifest_id, role = queue.pop(0)
+        manifest = manifests.get(manifest_id) if isinstance(manifest_id, str) else None
+        if not isinstance(manifest, dict) or manifest_id in seen:
+            continue
+        seen.add(manifest_id)
+        actions, _ = _extract_actions_and_origin_signals(_extract_assertions(manifest))
+        signature = _extract_signature_info(manifest)
+        records.append({
+            "label": manifest_id,
+            "role": role,
+            "signer": signature.get("issuer", ""),
+            "time": signature.get("time", ""),
+            "actions": actions,
+        })
+        ingredients = manifest.get("ingredients")
+        for ingredient in ingredients if isinstance(ingredients, list) else []:
+            if not isinstance(ingredient, dict):
+                continue
+            relationship = ingredient.get("relationship")
+            if relationship == "inputTo":
+                continue
+            child_role = "image" if role == "image" and relationship == "parentOf" else "part"
+            queue.append((ingredient.get("active_manifest"), child_role))
+    return records[::-1]
+
+
+def _ai_use(history: list[dict[str, Any]]) -> str:
+    """What the records say about AI: it "made" the image, was "used" on it,
+    made a "part" of it, or "" for no mention."""
+    found = set()
+    for record in history:
+        for action in record["actions"]:
+            if action.get("origin_signal") != "ai":
+                continue
+            if record["role"] == "part":
+                found.add("part")
+            elif (action.get("action") == "c2pa.created"
+                  and "composite" not in action.get("digital_source_type", "").lower()):
+                found.add("made")
+            else:
+                found.add("used")
+    return next((use for use in ("made", "used", "part") if use in found), "")
 
 
 def _names_overlap(a: str, b: str) -> bool:

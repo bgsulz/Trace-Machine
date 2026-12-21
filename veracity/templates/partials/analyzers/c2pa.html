@@ -59,10 +59,9 @@
   </div>
   {% endif %}
 
-  {% set has_fields = row.data.remote_manifest_url or row.data.producer or row.data.origin_label or row.data.signer or row.data.tool or row.data.claim_generator_info or signature_info.time or row.data.manifest_format or (row.data.provenance_depth is defined and row.data.provenance_depth is not none) %}
+  {% set has_fields = row.data.remote_manifest_url or row.data.origin_label or row.data.signer or row.data.tool or row.data.claim_generator_info or signature_info.time or row.data.manifest_format or (row.data.provenance_depth is defined and row.data.provenance_depth is not none) %}
   {% if has_fields or row.data.signature_status or row.data.manifest_label %}
   <dl class="kv">
-    {% if row.data.producer %}<dt>Product</dt><dd>{{ row.data.producer }}</dd>{% endif %}
     {% if row.data.remote_manifest_url %}<dt>Stored at</dt><dd class="mono">{{ row.data.remote_manifest_url }}</dd>{% endif %}
     {% if row.data.origin_label %}<dt>Origin signal</dt><dd>{{ row.data.origin_label }}</dd>{% endif %}
     {% if row.data.signer %}<dt>Signer</dt><dd>{{ row.data.signer }}</dd>{% endif %}
@@ -100,11 +99,12 @@
   </div>
   {% endif %}
 
-  {% if actions %}
+  {% for record in row.data.history or [{"role": "image", "actions": actions}] if record.actions %}
   <details class="disclosure" open>
-    <summary>Actions <span class="faint">({{ actions|length }})</span></summary>
+    <summary>{% if record.role == "part" %}Record of an added picture{% elif loop.last or not record.label %}Newest record{% else %}Earlier record{% endif %} <span class="faint">({{ record.actions|length }} action{{ "s" if record.actions|length != 1 }})</span></summary>
+    {% if record.label %}<p class="mono faint">{{ record.label }}</p>{% endif %}
     <ol class="entry-list">
-      {% for action in actions %}
+      {% for action in record.actions %}
       <li>
         <strong>{{ action.action_display or action.action or "Unknown action" }}</strong>
         <dl class="kv kv--compact">
@@ -116,7 +116,7 @@
       {% endfor %}
     </ol>
   </details>
-  {% endif %}
+  {% endfor %}
 
   {% if capture_details %}
   <details class="disclosure">

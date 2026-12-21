@@ -50,7 +50,7 @@ def test_stream_emits_a_result_before_slow_plugin_finishes(client, monkeypatch):
         assert json.loads(next(chunks))["total"] == 2
         first = json.loads(next(chunks))
         assert first["slug"] == "exif"
-        assert "File information" in first["html"]
+        assert "Camera and app details" in first["html"]
     finally:
         release.set()
     assert json.loads(next(chunks))["slug"] == "c2pa"
@@ -70,9 +70,9 @@ def test_stored_report_and_crops(client, app):
     assert "<details" not in done["details"]
     page = client.get(done["link"])
     assert b'hx-trigger="load"' not in page.data
-    assert b"Editing history" in page.data
-    assert b"Community opinions" in page.data
-    assert b"Checks by AI providers" in page.data
+    assert b"Signed record" in page.data
+    assert b"What people think" in page.data
+    assert b"Ask Google or Meta" in page.data
     assert client.get(done["link"] + "/export.json").status_code == 200
 
     crop = check(client, parent=done["id"], **BOX)[-1]

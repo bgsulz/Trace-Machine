@@ -12,6 +12,7 @@ from ..analysis_cache import store_analysis_payload, store_cached_analyzer_row
 from ..analyzers.context import AnalysisContext
 from ..analyzers.manager import get_active_analyzers, iter_analyzer_rows
 from ..registry import prepare_analysis_context
+from ..web.findings import check_title
 from . import openai_verify_service, voting_service
 from .analysis_service import (
     _prepare_row_for_render,
@@ -20,6 +21,7 @@ from .analysis_service import (
     report_context,
 )
 from .containment_service import save_containment_link
+from .ownership import delete_key
 from .preview_service import render_display_jpeg
 
 # New plugins must explicitly opt in to running without a registry.
@@ -65,7 +67,8 @@ def stream_check(data, mime_type, *, private, url=None, crop_box=None,
         elif url or crop_box or mime_type not in ingestion.BROWSER_DISPLAYABLE:
             # Private uploads normally use the browser's own object URL.
             preview = _preview(data, mime_type)
-        yield dict(kind="image", preview=preview, upgraded=upgraded, total=len(specs))
+        yield dict(kind="image", preview=preview, upgraded=upgraded, total=len(specs),
+                   pending={spec.slug: check_title(spec.slug, spec.name) for spec in specs})
 
         rows = {}
         for row in iter_analyzer_rows(context, specs):
@@ -81,16 +84,20 @@ def stream_check(data, mime_type, *, private, url=None, crop_box=None,
 
         finish_analysis(analysis_id, context, metadata, list(rows.values()))
         view = report_context(analysis_id, metadata)
+        # Results arrive in any order. The finished report always uses one.
+        view["rows"] = {spec.slug: rows[spec.slug] for spec in specs}
         yield dict(
-            kind="done", id=analysis_id, recent=view["recent"],
+            kind="done", id=analysis_id,
+            # Only the browser that ran the check gets the key to delete it.
+            recent=view["recent"] and {**view["recent"], "key": delete_key(analysis_id)},
             link=url_for("main.view_analysis", analysis_id=analysis_id) if analysis_id else None,
             regions=render_template("partials/regions.html", **view),
             details=render_template("partials/image_details.html", **view),
             matches=render_template("partials/analysis_table.html", **view),
-            actions=render_template("partials/report_actions.html", **view),
-            overview=render_template(
-                "partials/evidence_summary.html", analyzer_summary=rows.values(), **view
-            ),
+            actions=render_template("partials/report_actions.html", can_delete=True, **view),
+            summary=render_template("partials/summary.html", **view),
+            file_checks=render_template("partials/file_checks.html", **view),
+            overview=render_template("partials/evidence_summary.html", **view),
         )
 
     return Response(

@@ -97,6 +97,17 @@ def load_analysis_payload(
     return image_bytes, metadata
 
 
+def delete_analysis(analysis_id: str) -> bool:
+    """Remove a stored image, its report and any preview made from it."""
+    if not is_valid_analysis_id(analysis_id):
+        return False
+    existed = analysis_meta_path(analysis_id).exists()
+    for path in [analysis_bytes_path(analysis_id), analysis_meta_path(analysis_id),
+                 *analysis_dir().glob(f"{analysis_id}-*")]:
+        path.unlink(missing_ok=True)
+    return existed
+
+
 def store_cached_analyzer_row(analysis_id: str, slug: str, row: dict[str, Any]) -> None:
     path = analysis_row_path(analysis_id, slug)
     serialized = json.dumps(row, default=str)

@@ -1,4 +1,5 @@
-import { imageInput, isImage } from "./image_input.js";
+import { take } from "./handoff.js";
+import { asLink, imageInput, isImage } from "./image_input.js";
 
 const $ = id => document.getElementById(id);
 const form = $("batch-form");
@@ -10,8 +11,14 @@ const maxBytes = Number(form.dataset.maxBytes);
 const files = [];
 let busy = false;
 
+// Links in progress survive a visit to another page. Files can't, so leaving
+// with files waiting or checks running asks first.
+const draft = "trace-machine-batch-links";
+try { links.value ||= sessionStorage.getItem(draft) || ""; } catch {}
+window.addEventListener("beforeunload", event => { if (files.length || busy) event.preventDefault(); });
+
 function lines() {
-  return links.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  return links.value.split(/\r?\n/).map(line => asLink(line) || line.trim()).filter(Boolean);
 }
 
 function removeFile(item) {
@@ -64,6 +71,7 @@ function rowFor(item) {
 }
 
 function update(message = "") {
+  try { sessionStorage.setItem(draft, links.value); } catch {}
   const urls = linkItems();
   const items = [...files, ...urls];
   const total = items.length;
@@ -76,7 +84,7 @@ function update(message = "") {
   submit.textContent = total ? "Check " + total + (total === 1 ? " image" : " images") : "Check images";
   submit.disabled = !total || total > limit || invalid;
   if (total > limit) message = "Remove " + (total - limit) + " to fit this batch.";
-  else if (invalid) message = "Link " + (urls.indexOf(invalid) + 1) + " needs to start with http:// or https:// and fit on one line.";
+  else if (invalid) message = "Link " + (urls.indexOf(invalid) + 1) + " doesn’t look like a link. Links look like example.com/picture.jpg.";
   else if (!message && duplicates) message = "Repeated links will be checked once.";
   $("batch-status").textContent = message;
 }
@@ -105,6 +113,8 @@ imageInput({
   },
 });
 update();
+const waiting = await take("/batch");
+if (waiting?.files) addFiles(waiting.files);
 
 async function runItem(item, index) {
   const slot = $("batch-grid").children[index];
@@ -126,7 +136,11 @@ async function runItem(item, index) {
     slot.className = "";
     slot.innerHTML = result.html;
     window.htmx?.process(slot);
-    if (result.recent) window.recentChecks.save(result.recent);
+    if (result.recent) {
+      window.recentChecks.save(result.recent);
+      item.id = result.recent.id;
+    }
+    item.clue = slot.querySelector('[data-clue="1"]') !== null;
     return !result.error;
   } catch {
     state.textContent = "Connection interrupted. Try again.";
@@ -178,8 +192,51 @@ form.onsubmit = async event => {
   }
   await Promise.all([worker(files.map((_, i) => i)), worker(queue), worker(queue), worker(queue)]);
   files.slice().forEach(removeFile);
+  links.value = "";
+  try { sessionStorage.removeItem(draft); } catch {}
+  busy = false;
   title.textContent = "Batch results";
   document.title = "Batch results · Trace Machine";
-  $("new-batch").hidden = false;
+  $("batch-actions").hidden = false;
   progress.hidden = true;
+  sortResults(items, failed);
+  await saveResults(items, failed);
 };
+
+// Images with clues come first. The rest fold away.
+function sortResults(items, failed) {
+  const slots = Array.from($("batch-grid").children);
+  const quiet = items.map((item, i) => item.id && !item.clue ? slots[i] : null).filter(Boolean);
+  const clues = items.filter(item => item.clue).length;
+  const checked = items.length - failed;
+  $("batch-grid").prepend(...items.map((item, i) => item.clue ? slots[i] : null).filter(Boolean));
+  $("batch-summary").textContent = clues + " of " + checked + (checked === 1 ? " image contains" : " images contain") +
+    " clues." + (failed ? " " + failed + " couldn’t be checked." : "");
+  if (!quiet.length) return;
+  const group = $("batch-quiet");
+  group.querySelector("ol").append(...quiet);
+  group.querySelector("summary").textContent = quiet.length + (quiet.length === 1 ? " image" : " images") + " with no clues";
+  group.hidden = false;
+  group.open = !clues;
+}
+
+// Give the results a link. Filenames stay in this tab.
+async function saveResults(items, failed) {
+  const saved = items.filter(item => item.id);
+  if (!saved.length) return;
+  const body = new FormData();
+  body.set("csrf_token", form.elements.csrf_token.value);
+  body.set("failed", failed);
+  for (const item of saved) body.append("id", item.id);
+  try {
+    const response = await fetch(form.dataset.save, {method: "POST", body});
+    if (!response.ok) throw new Error();
+    const {url} = await response.json();
+    const names = Object.fromEntries(saved.filter(item => item.file).map(item => [item.id, item.label]));
+    try { sessionStorage.setItem("trace-machine-names", JSON.stringify(names)); } catch {}
+    history.replaceState(null, "", url);
+    $("batch-link").dataset.copy = new URL(url, location.href).href;
+    $("batch-csv").href = url + ".csv";
+    $("batch-link").hidden = $("batch-csv").hidden = false;
+  } catch { window.showToast("These results have no link. Reloading the page will clear them."); }
+}

@@ -6,10 +6,8 @@ from typing import Any
 from sqlalchemy.orm import joinedload
 
 from ..analyzers.context import AnalysisContext
-from ..analyzers.hash_utils import (
-    iter_neighbor_views,
-)
-from ..models import ImageRegistry
+from ..analyzers.hash_utils import current_facts, is_distinctive, iter_neighbor_views
+from ..models import ImageContainment, ImageRegistry
 from .synthid_service import (
     GOOGLE_POSITIVE,
     NEGATIVE,
@@ -38,7 +36,13 @@ def build_direct_and_distant_traces(
     )
 
     direct_items = _build_direct_items(current_image, analyzer_rows=analyzer_rows)
-    distant_matches = _build_distant_matches(context)
+    c2pa_row = _find_analyzer_row(analyzer_rows, "c2pa") or {}
+    distant_matches = _build_distant_matches(
+        context,
+        # This file's own registry entry is news only when another copy left
+        # evidence there that this file doesn't have.
+        include_copy=str(c2pa_row.get("status", "")).upper() == "SIMILAR",
+    )
 
     return {
         "direct_items": direct_items,
@@ -128,21 +132,34 @@ def _build_direct_items(
     return items
 
 
-def _build_distant_matches(context: AnalysisContext) -> list[dict[str, Any]]:
+def _build_distant_matches(
+    context: AnalysisContext, *, include_copy: bool = False
+) -> list[dict[str, Any]]:
     matches: list[dict[str, Any]] = []
+    own_crops = _related_crops(context.registry_id)
 
-    for neighbor_view in iter_neighbor_views(context, include_self=False, include_local_payload=True):
+    for neighbor_view in iter_neighbor_views(context, include_self=include_copy, include_local_payload=True):
         neighbor = neighbor_view["neighbor"]
-        c2pa_facts = _extract_c2pa_facts(neighbor)
-        vote_counts = _extract_vote_counts(neighbor)
-        verification_portals = _extract_verification_portals(neighbor)
+        is_copy = neighbor_view["is_self_match"]
+        c2pa_facts = current_facts(neighbor, "c2pa")
+        # Votes and reports on a copy already count towards this image.
+        vote_counts = None if is_copy else _extract_vote_counts(neighbor)
+        verification_portals = None if is_copy else _extract_verification_portals(neighbor)
+        if is_copy and not c2pa_facts:
+            continue
 
         carried_type_count = sum(
             1
             for value in (c2pa_facts, vote_counts, verification_portals)
             if value is not None and value != []
         )
-        if carried_type_count == 0:
+        # "Seen before" is worth saying on its own, except for crops made from
+        # this image and flat images whose hashes match everything.
+        if carried_type_count == 0 and (
+            neighbor_view["id"] in own_crops
+            or not is_distinctive(context.phash)
+            or not is_distinctive(neighbor_view["phash"])
+        ):
             continue
 
         method = str(neighbor_view["match_method"] or "hash").lower()
@@ -155,6 +172,7 @@ def _build_distant_matches(context: AnalysisContext) -> list[dict[str, Any]]:
         matches.append(
             {
                 "image_id": neighbor_view["id"],
+                "is_copy": is_copy,
                 "phash": neighbor_view["phash"],
                 "whash": neighbor_view["whash"],
                 "hash_display": neighbor_view["hash_display"],
@@ -177,6 +195,8 @@ def _build_distant_matches(context: AnalysisContext) -> list[dict[str, Any]]:
 
     matches.sort(
         key=lambda item: (
+            not item["is_copy"],
+            item["_sort_types"] == 0,
             item["_sort_method"],
             -item["_sort_types"],
             -item["_sort_time"],
@@ -189,12 +209,14 @@ def _build_distant_matches(context: AnalysisContext) -> list[dict[str, Any]]:
     return matches
 
 
-def _extract_c2pa_facts(neighbor) -> list[str]:
-    facts = []
-    for fact in getattr(neighbor, "facts", []) or []:
-        if getattr(fact, "analyzer", None) == "c2pa":
-            facts.append(str(getattr(fact, "data", "")))
-    return facts
+def _related_crops(registry_id: int | None) -> set[int]:
+    """Images cropped from this one, and the ones it was cropped from."""
+    if registry_id is None:
+        return set()
+    links = ImageContainment.query.filter(
+        (ImageContainment.parent_id == registry_id) | (ImageContainment.child_id == registry_id)
+    )
+    return {link.child_id if link.parent_id == registry_id else link.parent_id for link in links}
 
 
 def _extract_vote_counts(neighbor) -> dict[str, int] | None:

@@ -20,11 +20,15 @@ from .analyzers.manager import get_active_analyzers
 from .web.routes.analysis import register_analysis_routes
 from .web.routes.batch_api import register_batch_api_routes
 from .web.routes.community import register_community_routes
-from .web.findings import describe
+from .web.file_details import day, prompt_text
+from .web.findings import FILE_CHECKS, check_title, describe, record_steps, summarize
 from .web.ui import graph_outline, humanize_key, none_note, same_box, short_name, status_ui
 
 bp = Blueprint("main", __name__)
-bp.add_app_template_global(describe, "describe")
+for helper in (check_title, describe, prompt_text, record_steps, summarize):
+    bp.add_app_template_global(helper, helper.__name__)
+bp.add_app_template_global(lambda: FILE_CHECKS, "file_check_slugs")
+bp.add_app_template_filter(day, "day")
 bp.add_app_template_global(status_ui, "status_ui")
 bp.add_app_template_global(short_name, "short_name")
 bp.add_app_template_global(none_note, "none_note")
@@ -32,7 +36,7 @@ bp.add_app_template_global(graph_outline, "graph_outline")
 bp.add_app_template_global(same_box, "same_box")
 bp.add_app_template_filter(humanize_key, "humanize_key")
 
-EXPIRED_MESSAGE = "Analysis expired. Please submit the image again."
+EXPIRED_MESSAGE = "That report is no longer available. Check the image again."
 RATE_LIMIT_MESSAGE = "Rate limit reached. Please wait a minute before trying again."
 
 
@@ -55,7 +59,7 @@ def handle_csrf_error(error):
     session_missing = "session token is missing" in (error.description or "")
     message = NO_SESSION_MESSAGE if session_missing else STALE_FORM_MESSAGE
 
-    if request.endpoint in {"main.check", "main.batch_item"}:
+    if request.endpoint in {"main.check", "main.batch_item", "main.batch_save", "main.delete_report"}:
         return {"error": message + " Reload the page to continue."}, 400
     if request.headers.get("HX-Request"):
         response = make_response("", 200)
@@ -96,10 +100,19 @@ def _expired_analysis_response():
         response.headers["HX-Redirect"] = url_for("main.index")
         return response
 
-    flash(EXPIRED_MESSAGE)
-    response = redirect(url_for("main.index"))
-    response.status_code = 410
-    return response
+    return render_template(
+        "message.html", heading="This report is no longer available",
+        text="It may have been deleted, or part of the link may be missing. "
+             "If you have the image, you can check it again.",
+    ), 410
+
+
+@bp.app_errorhandler(404)
+def handle_not_found(_error):
+    return render_template(
+        "message.html", heading="There's nothing at this address",
+        text="Check the link for typos, or start from one of these pages.",
+    ), 404
 
 
 @bp.route("/")
@@ -114,7 +127,7 @@ def analyzer_info():
 
 register_analysis_routes(bp, _expired_analysis_response)
 register_community_routes(bp, _expired_analysis_response)
-register_batch_api_routes(bp)
+register_batch_api_routes(bp, _expired_analysis_response)
 
 
 @bp.route("/dev/mini-test")

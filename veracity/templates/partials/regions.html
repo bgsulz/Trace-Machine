@@ -11,10 +11,10 @@
 {% endfor %}
 {% endif %}
 {% if auto_crop and auto_crop.has_overlay and auto_crop.crop_box and not seen.suggestion %}
-{% set _ = regions.append({"id": "suggested", "kind": "suggested", "box": auto_crop.crop_box, "label": "Suggested crop", "title": auto_crop.method}) %}
+{% set _ = regions.append({"id": "suggested", "kind": "suggested", "box": auto_crop.crop_box, "label": "Suggested crop", "title": auto_crop.reason or "Suggested crop"}) %}
 {% endif %}
 {% for region in containments or [] %}
-{% set _ = regions.append({"id": "contained-" ~ loop.index, "kind": "contained", "box": region.crop_box, "label": "Region " ~ loop.index, "title": "Contains a previously analyzed image"}) %}
+{% set _ = regions.append({"id": "contained-" ~ loop.index, "kind": "contained", "box": region.crop_box, "label": "Part " ~ loop.index, "title": "This part was checked before"}) %}
 {% endfor %}
 
 {% for region in regions %}

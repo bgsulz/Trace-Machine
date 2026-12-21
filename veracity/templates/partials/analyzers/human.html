@@ -4,9 +4,9 @@
 {% set totals = row.data.totals or {} %}
 {% set current_vote = row.data.current_vote %}
 {% set vote_options = [
-  {"kind": "real", "label": "Real", "description": "Fully human-made: a photo or artwork with no AI generation."},
-  {"kind": "edited", "label": "AI-edited", "description": "Human-made, but edited or modified with AI generation."},
-  {"kind": "ai", "label": "AI-generated", "description": "The relevant part of the image is mostly or entirely AI-generated."},
+  {"kind": "real", "label": "Real", "description": "A photo or artwork made without AI."},
+  {"kind": "edited", "label": "AI-edited", "description": "Made by a person, then changed with AI."},
+  {"kind": "ai", "label": "AI-made", "description": "Mostly or entirely made with AI."},
 ] %}
 <div class="stack">
   {% if totals.total_votes %}
@@ -17,7 +17,7 @@
 
   {% if row.data.has_distant_matches %}
   <p class="notice notice--info">
-    <strong>{{ row.data.matches_summary|replace(":", "") }}</strong> Totals above include votes on close copies of this image.
+    <strong>{{ row.data.matches_summary|replace(":", "") }}</strong> Totals above include votes on similar images.
     <a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a>
   </p>
   {% elif row.data.has_matches %}
@@ -25,7 +25,7 @@
   {% endif %}
 
   <fieldset class="vote">
-    <legend>Your assessment</legend>
+    <legend>Your vote</legend>
     <div class="vote__options">
       {% for option in vote_options %}
       <form

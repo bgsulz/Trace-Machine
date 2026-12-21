@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "partials/macros/ui.html" import icon %}
+{% block title %}{{ heading }} · Trace Machine{% endblock %}
+{% block content %}
+<div class="page-message">
+  <h1>{{ heading }}</h1>
+  <p>{{ text }}</p>
+  <div class="cluster">
+    <a class="btn btn--primary" href="{{ url_for('main.index') }}">{{ icon("scan") }} Check an image</a>
+    <a class="btn" href="{{ url_for('main.history') }}">{{ icon("history") }} See your history</a>
+  </div>
+</div>
+{% endblock %}

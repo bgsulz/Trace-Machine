@@ -1,0 +1,35 @@
+{% from "partials/macros/ui.html" import icon %}
+{# The answer. It quotes the file and says how sure we can be of the source. #}
+{% set summary = summarize(rows, crop=crop_box is not none and crop_box, first_seen=seen_earlier) %}
+<div class="answer" data-headline="{{ summary.headline }}" data-clue="{{ '1' if summary.clue else '0' }}">
+  <p>{{ summary.detail }}</p>
+  {% for line in summary.also %}<p>{{ line }}</p>{% endfor %}
+  {% set prompt = prompt_text((rows.exif.data or {}).findings or []) if rows.exif else "" %}
+  {% if prompt %}
+  <figure class="prompt">
+    <figcaption>Words used to make it</figcaption>
+    <blockquote>{{ prompt|truncate(400) }}</blockquote>
+  </figure>
+  {% endif %}
+  {% set suggestion = auto_crop and auto_crop.has_overlay %}
+  {% if not summary.clue %}
+  <h2>What you can try</h2>
+  <ul class="next-steps" role="list">
+    {% if suggestion %}
+    <li><button type="button" class="btn btn--sm btn--primary" data-select-region="region-suggested">{{ icon("crop") }} Check just the picture</button>
+      <span>{{ auto_crop.reason or "This may have text added around it." }}</span></li>
+    {% endif %}
+    {% for tool in tools if analysis_id %}
+    <li><span class="cluster">{% for link in tool.links %}<a class="btn btn--sm" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">Search {{ link.label }} {{ icon("external") }}</a>{% endfor %}</span>
+      <span>Look for older or larger copies.{% if source != "url" %} This gives them a link to the picture.{% endif %}</span></li>
+    {% endfor %}
+    {% if rows.synthid %}
+    <li><a class="btn btn--sm" href="#analyzer-row-synthid" data-open-target="analyzer-row-synthid">{{ icon("synthid") }} Ask Google or Meta</a>
+      <span>They can recognize pictures their own AI made.</span></li>
+    {% endif %}
+    <li class="next-steps__tip">Have the original file? Check that one too. Pictures lose details when they're sent through apps.</li>
+  </ul>
+  {% elif suggestion %}
+  <p class="next-step"><button type="button" class="btn btn--sm" data-select-region="region-suggested">{{ icon("crop") }} Check just the picture</button> {{ auto_crop.reason or "This may have text added around it." }}</p>
+  {% endif %}
+</div>

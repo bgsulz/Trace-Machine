@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -36,6 +37,7 @@ from ..tools import generate_external_tools
 from . import openai_verify_service, voting_service
 from .synthid_service import PORTAL_RESULTS, PORTALS
 from ..analyzers.human import _build_vote_breakdown
+from ..web.findings import summarize
 
 
 def handle_remote_analysis(image_url: str, vote_slug: str | None, template_name: str):
@@ -139,7 +141,17 @@ def history_entry(analysis_id, metadata):
         id=analysis_id, fingerprint=fingerprint, crop=bool(metadata.get("crop_box")),
         width=metadata.get("image_width"), height=metadata.get("image_height"),
         format=(metadata.get("mime_type") or "").split("/")[-1].upper(),
+        finding=metadata.get("finding") or _finding(analysis_id, metadata),
     )
+
+
+def _finding(analysis_id, metadata):
+    """The short finding for reports saved before it was stored with them."""
+    rows = {
+        spec.slug: row for spec in get_active_analyzers()
+        if (row := load_cached_analyzer_row(analysis_id, spec.slug))
+    }
+    return summarize(rows, crop=bool(metadata.get("crop_box"))).short if rows else ""
 
 
 def finish_analysis(analysis_id, context, metadata, analyzer_rows):
@@ -150,6 +162,9 @@ def finish_analysis(analysis_id, context, metadata, analyzer_rows):
     auto_crop = None if metadata["crop_box"] else detect_overlay_crop(context.image_bytes)
     updates = {
         "has_distant_traces": bool(direct_distant and direct_distant.get("distant_matches")),
+        "first_seen": context.first_seen.isoformat() if context.first_seen else None,
+        "finding": summarize({row["slug"]: row for row in analyzer_rows},
+                             crop=bool(metadata["crop_box"])).short,
         "direct_distant": _json_safe(direct_distant),
         "auto_crop": _json_safe(asdict(auto_crop)) if auto_crop else None,
     }
@@ -165,6 +180,7 @@ def render_analysis_page(analysis_id: str, template_name: str = "result.html"):
         return None
 
     view = report_context(analysis_id, metadata)
+    view["can_delete"] = openai_verify_service.is_owner(analysis_id)
     view["rows"] = prepared_rows(analysis_id, metadata, mini=template_name == "result_mini.html")
     return render_template(template_name, **view)
 
@@ -208,7 +224,20 @@ def report_context(analysis_id, metadata):
         phash=metadata.get("phash"),
         whash=metadata.get("whash"),
         auto_crop=auto_crop,
+        first_seen=metadata.get("first_seen"),
+        seen_earlier=_seen_earlier(metadata),
     )
+
+
+def _seen_earlier(metadata):
+    """When this picture first came up, unless that was only just before."""
+    try:
+        first = datetime.fromisoformat(metadata.get("first_seen") or "")
+    except ValueError:
+        return None
+    first = first if first.tzinfo else first.replace(tzinfo=UTC)
+    checked = datetime.fromtimestamp(metadata.get("created_at") or datetime.now(UTC).timestamp(), UTC)
+    return metadata["first_seen"] if checked - first >= timedelta(days=1) else None
 
 
 def _json_safe(value: Any) -> Any:

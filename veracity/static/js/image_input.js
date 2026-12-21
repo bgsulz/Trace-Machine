@@ -3,6 +3,15 @@ export function isImage(file) {
   return file.type.startsWith("image/") || /\.(heic|heif|avif|tiff?|jpe?g|png|webp|gif|bmp)$/i.test(file.name);
 }
 
+// Accept links the way people type them, such as example.com/cat.jpg.
+export function asLink(text) {
+  const link = text.trim();
+  if (/^https?:\/\/\S+$/i.test(link)) return link;
+  const bare = /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/.test(link);
+  const filename = /^[^/?#]+\.(jpe?g|png|webp|gif|heic|heif|avif|tiff?|bmp)$/i.test(link);
+  return bare && !filename ? "https://" + link : null;
+}
+
 export function imageInput({dialog = null, highlight, files, text}) {
   const active = () => document.querySelector("dialog[open]") === dialog;
   const editing = event => event.target.closest?.("input, textarea, [contenteditable]");

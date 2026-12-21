@@ -10,7 +10,7 @@ from flask import Blueprint, abort, current_app, flash, jsonify, make_response, 
 from PIL import Image, ImageOps
 
 from ... import ingestion
-from ...analysis_cache import load_analysis_metadata, load_analysis_payload
+from ...analysis_cache import delete_analysis, load_analysis_metadata, load_analysis_payload
 from ...services.analysis_service import (
     _prepare_row_for_render,
     handle_remote_analysis,
@@ -23,6 +23,7 @@ from ...analyzers.manager import _format_result, get_analyzer_spec
 from ...services.containment_service import save_containment_link
 from ...services.remote_image_service import fetch_remote_image
 from ...registry import prepare_analysis_context
+from ...services.ownership import may_delete
 from ...services.preview_service import PreviewError, cached_display_jpeg, thumbnail_jpeg
 from ...services.reporting import build_report_payload
 from ...services.voting_service import VOTE_CHOICES
@@ -52,7 +53,7 @@ def register_analysis_routes(
         private = request.form.get("private") not in (None, "", "0")
         parent = request.form.get("parent")
         upload = request.files.get("file")
-        url = (request.form.get("image_url") or "").strip()
+        url = ingestion.normalize_url(request.form.get("image_url"))
         box = None
         parent_id = None
         upgraded = False
@@ -94,6 +95,16 @@ def register_analysis_routes(
         if page is None:
             return expired_analysis_response()
         return page
+
+    @bp.post("/analysis/<analysis_id>/delete")
+    def delete_report(analysis_id):
+        """Remove a saved image and report. Matching fingerprints stay."""
+        if load_analysis_metadata(analysis_id) is None:
+            return jsonify(deleted=True)
+        if not may_delete(analysis_id, request.form.get("key")):
+            return jsonify(error="Only the browser that checked this image can delete it."), 403
+        delete_analysis(analysis_id)
+        return jsonify(deleted=True)
 
     @bp.get("/history")
     def history():
@@ -157,8 +168,8 @@ def register_analysis_routes(
 
         image_bytes, metadata = payload
         mime_type = metadata.get("mime_type", "application/octet-stream")
-        if request.args.get("small") == "1":
-            return send_file(BytesIO(thumbnail_jpeg(image_bytes)), mimetype="image/jpeg", max_age=3600)
+        if size := {"1": 112, "card": 480}.get(request.args.get("small")):
+            return send_file(BytesIO(thumbnail_jpeg(image_bytes, size)), mimetype="image/jpeg", max_age=3600)
         if mime_type in ingestion.BROWSER_DISPLAYABLE:
             return send_file(BytesIO(image_bytes), mimetype=mime_type, max_age=3600)
 
@@ -280,13 +291,13 @@ def register_analysis_routes(
     @bp.route("/analyze", methods=["GET", "POST"])
     def analyze():
         if request.method == "GET":
-            image_url = (request.args.get("url") or "").strip()
+            image_url = ingestion.normalize_url(request.args.get("url"))
             vote_slug = (request.args.get("vote") or "").strip().lower()
             if vote_slug not in VOTE_CHOICES:
                 vote_slug = None
             return handle_remote_analysis(image_url, vote_slug, "result.html")
 
-        if request.form.get("private"):
+        if request.form.get("private") not in (None, "", "0"):
             return check()
         file = request.files.get("file")
         image_url = (request.form.get("image_url") or "").strip()

@@ -100,7 +100,7 @@ def run_synthid(context: AnalysisContext) -> dict[str, object]:
     if not any_reports:
         display_state = "manual"
         status = "MANUAL"
-        summary = "Check external verification portals."
+        summary = "No checker reports yet."
         caveat = None
     elif contested:
         display_state = "contested"
