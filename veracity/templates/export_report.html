@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Veracity Provenance Report</title>
+    <title>Trace Machine Provenance Report</title>
     <style>
       :root {
         color-scheme: light;
@@ -50,6 +50,9 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 0.8rem;
       }
+      summary { cursor: pointer; margin-top: 1.5rem; font-weight: 600; }
+      body { line-height: 1.5; overflow-wrap: anywhere; }
+      table { table-layout: fixed; }
       .meta {
         margin-bottom: 16px;
       }
@@ -90,13 +93,29 @@
         <a href="{{ url_for('main.export_analysis_json', analysis_id=report.analysis.id) }}">Download JSON</a>
       </div>
 
-      <h1>Veracity Provenance Report</h1>
+      <h1>Trace Machine Provenance Report</h1>
+      <p>These checks describe the available evidence. They cannot establish whether a scene is real.</p>
       <div class="meta">
         <p><strong>Report version:</strong> {{ report.report_version }}</p>
         <p><strong>Generated at:</strong> {{ report.generated_at or "Unknown" }}</p>
         <p><strong>App version:</strong> {{ report.app_version or "Unknown" }}</p>
       </div>
 
+      <img width="112" alt="Checked image" src="{{ url_for('main.serve_analysis_preview', analysis_id=report.analysis.id, small=1) }}" />
+      <p><a href="{{ url_for('main.view_analysis', analysis_id=report.analysis.id) }}">Open the report and image</a></p>
+      <h2>File findings</h2>
+      {% if report.analysis.crop_box %}<p>This report covers a crop. File details can differ from the original.</p>{% endif %}
+      {% for analyzer in report.analyzers if analyzer.slug not in ["human", "synthid"] %}
+        {% set finding = describe(analyzer) %}
+        <p><strong>{{ finding.title }}</strong> · {{ finding.message }}{% if finding.explanation %} {{ finding.explanation }}{% endif %}</p>
+      {% endfor %}
+      <h2>Other sources</h2>
+      {% for analyzer in report.analyzers if analyzer.slug in ["human", "synthid"] %}
+        {% set finding = describe(analyzer) %}
+        <p><strong>{{ finding.title }}</strong> · {{ finding.message }}{% if finding.explanation %} {{ finding.explanation }}{% endif %}</p>
+      {% endfor %}
+      <details>
+      <summary>Technical details</summary>
       <h2>Analysis</h2>
       <p><strong>ID:</strong> {{ report.analysis.id }}</p>
       <p><strong>Created at:</strong> {{ report.analysis.created_at or "Unknown" }}</p>
@@ -197,7 +216,7 @@
                 Meta {{ match.verification_portals.meta_positive }} /
                 negative {{ match.verification_portals.negative }}
                 {% if match.verification_portals.verdict %}
-                <br /><small>Verdict: {{ match.verification_portals.verdict }}</small>
+                <br /><small>Reported result: {{ match.verification_portals.verdict }}</small>
                 {% endif %}
               </div>
               {% endif %}
@@ -217,6 +236,7 @@
         {% endfor %}
       </ul>
       {% endfor %}
+      </details>
     </main>
   </body>
 </html>

@@ -5,7 +5,7 @@
 <header class="page-head">
   <div>
     <h1>Batch analysis</h1>
-    <p>Run the quick checks on up to 10 image URLs at once.</p>
+    <p>Check up to 10 image links at once. Batch checks are saved for sharing and matching.</p>
   </div>
 </header>
 
@@ -38,12 +38,12 @@
   <aside class="batch-scope" aria-labelledby="batch-scope-title">
     <h2 class="eyebrow" id="batch-scope-title">Checks per image</h2>
     <dl class="kv">
-      <dt>C2PA</dt><dd>Content Credentials manifest</dd>
-      <dt>Metadata</dt><dd>EXIF/XMP tags left by AI tools</dd>
+      <dt>Editing history</dt><dd>Signed records in the file</dd>
+      <dt>File information</dt><dd>Settings left by AI tools</dd>
       {% if config.get("INVISIBLE_WATERMARK_DECODERS") %}
       <dt>Watermarks</dt><dd>Open invisible-watermark schemes</dd>
       {% endif %}
-      <dt>Portals</dt><dd>Links to Google, OpenAI, and Meta checkers; you report back</dd>
+      <dt>Provider checks</dt><dd>Links to Google, OpenAI, and Meta checkers; you report back</dd>
       <dt>Community</dt><dd>Existing votes for the image</dd>
     </dl>
   </aside>
@@ -101,11 +101,6 @@
 
     input.addEventListener("input", update);
     clear.addEventListener("click", () => { input.value = ""; update(); input.focus(); });
-    form.addEventListener("submit", () => {
-      const r = parse();
-      const title = document.querySelector("#analyzing-overlay .overlay__title");
-      if (title) title.textContent = "Analyzing " + plural(r.valid, "image") + "…";
-    });
     // Returning via the back button can restore the textarea contents.
     window.addEventListener("pageshow", update);
     update();

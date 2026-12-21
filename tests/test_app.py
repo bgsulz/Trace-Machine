@@ -12,7 +12,7 @@ from conftest import _make_test_image_bytes
 def test_index_renders_ok(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert b"Analyze" in resp.data
+    assert b"Choose an image" in resp.data
 
 
 def test_analyze_with_file_upload(client, app):
@@ -147,7 +147,8 @@ def test_analyze_mini_renders_compact_report(client, monkeypatch):
     assert b"mini-card-invisible" not in resp.data
     assert b"mini-card-synthid" in resp.data
     assert b"mini-card-human" in resp.data
-    assert b"hx-get" in resp.data
+    assert b'hx-trigger="load"' not in resp.data
+    assert b'name="report"' in resp.data
 
 
 def test_analyze_mini_shows_enabled_invisible_analyzer(client, app, monkeypatch):

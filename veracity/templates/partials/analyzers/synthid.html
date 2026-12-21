@@ -72,10 +72,7 @@
 
 <div class="stack" id="synthid-detail">
   <p class="muted">
-    Some AI providers hide an invisible watermark in the images they make, and offer
-    a checker that can read it. Work through the steps below and record what each
-    checker said. A negative result only rules out the watermarks that checker reads,
-    not AI in general.
+    Open a checker, give it the image, then report what it said. Counts come from people who checked this image or a close copy.
   </p>
   {% if analysis_id %}
   {% set raw_url = url_for('main.serve_analysis_image', analysis_id=analysis_id) %}

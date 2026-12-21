@@ -46,6 +46,16 @@ def cached_display_jpeg(analysis_id: str, image_bytes: bytes) -> bytes:
     return data
 
 
+def thumbnail_jpeg(image_bytes: bytes) -> bytes:
+    """Small previews for example buttons and the local history list."""
+    with Image.open(BytesIO(image_bytes)) as image:
+        image.thumbnail((112, 112))
+        thumb = _to_rgb(ImageOps.exif_transpose(image))
+        buffer = BytesIO()
+        thumb.save(buffer, format="JPEG", quality=82)
+        return buffer.getvalue()
+
+
 def render_display_jpeg(image_bytes: bytes) -> bytes:
     """Convert any Pillow-readable image to an sRGB-ish display JPEG.
 

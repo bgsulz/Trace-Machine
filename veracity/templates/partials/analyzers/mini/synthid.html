@@ -1,4 +1,3 @@
-{% from "partials/macros/ui.html" import portal_logo %}
 {% set display_state = row.data.display_state or "manual" %}
 {% set totals = row.data.totals or {} %}
 {% set current_report = row.data.current_report %}
@@ -7,7 +6,7 @@
 
 <div class="mini-card-content" data-status="{{ row.status }}">
   <div class="mini-card-title">
-    Portals
+    Provider checks
     {% for portal in portals if not portal.fallback %}
     <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="mini-check-link">{{ portal.short_name }}</a>
     {% endfor %}
@@ -22,7 +21,7 @@
 
   {% elif display_state == "detected" %}
   <div class="mini-card-status found">
-    <span class="mini-icon">&#9888;</span> Positive
+    Reported by users
   </div>
   <div class="mini-card-detail">G {{ totals.google_positive|default(0) }} / O {{ totals.openai_positive|default(0) }} / M {{ totals.meta_positive|default(0) }} / N {{ totals.negative|default(0) }}</div>
 
@@ -53,7 +52,8 @@
   {% endif %}
 
   {% if row.data.phash %}
-  <div class="mini-vote-buttons">
+  <span class="mini-card-detail">Report a checker result</span>
+  <div class="mini-vote-buttons provider-buttons">
     {% for checker in checker_rows %}
     <form action="{{ url_for('main.synthid_report') }}" method="post"
           hx-post="{{ url_for('main.synthid_report') }}"
@@ -68,7 +68,7 @@
         class="mini-vote-btn portal-mini-vote portal-mini-vote--{{ checker.provider }}{% if current_report == checker.result %} active{% endif %}"
         aria-label="Report {{ checker.label }}"
         title="{{ checker.label }}"
-      >{% if checker.result == 'negative' %}&times;{% else %}{{ portal_logo(checker.provider) }}{% endif %}</button>
+      >{{ "No match" if checker.result == "negative" else checker.short_label }}</button>
     </form>
     {% endfor %}
   </div>

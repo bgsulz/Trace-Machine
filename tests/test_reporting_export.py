@@ -127,7 +127,7 @@ def test_export_html_renders_printable_report(client, app):
     resp = client.get(f"/analysis/{analysis_id}/export.html")
     assert resp.status_code == 200
     body = resp.data.decode("utf-8")
-    assert "Veracity Provenance Report" in body
+    assert "Trace Machine Provenance Report" in body
     assert "Generated at:" in body
     assert "Analyzers" in body
     assert "summary for c2pa" in body

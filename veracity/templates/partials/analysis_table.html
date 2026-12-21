@@ -1,5 +1,4 @@
 {% from "partials/macros/ui.html" import icon, status_pill %}
-
 <div class="checks">
   {% if direct_distant and direct_distant.distant_matches %}
   {% set matches = direct_distant.distant_matches %}
@@ -14,10 +13,10 @@
       {% set ns.portal_negative = ns.portal_negative + m.verification_portals.negative %}
     {% endif %}
   {% endfor %}
-  <details class="check" id="direct-distant-traces" data-state="found" open>
+  <details class="check" id="direct-distant-traces" data-state="found">
     <summary class="check__head">
-      <span class="check__title"><span class="check__name">Distant traces</span></span>
-      <span class="check__summary">{{ match_count }} similar image{{ "s" if match_count != 1 }} already carr{{ "y" if match_count != 1 else "ies" }} evidence.</span>
+      <span class="check__title"><span class="check__name">Similar images</span></span>
+      <span class="check__summary">{{ match_count }} similar image{{ "s" if match_count != 1 }} checked before.</span>
       <span class="check__status">{{ status_pill("FOUND", "distant") }}</span>
       {{ icon("chevron", "check__chevron") }}
     </summary>
@@ -26,19 +25,17 @@
         These images look like this one and were analyzed before. Evidence attached to them
         may apply here too, or may belong to a different version of the image.
       </p>
-
       {% if ns.portal_google > 0 or ns.portal_openai > 0 or ns.portal_meta > 0 %}
       <p class="notice">
-        <strong>A matched copy has portal-positive reports.</strong>
+        <strong>Someone reported a match from an AI provider on a similar image.</strong>
         <span class="tech-only mono">Google {{ ns.portal_google }} · OpenAI {{ ns.portal_openai }} · Meta {{ ns.portal_meta }} · negative {{ ns.portal_negative }}</span>
       </p>
       {% elif ns.portal_negative > 0 %}
       <p class="notice notice--info">
-        Matched copies have only negative portal reports.
+        People reported no provider matches on similar images.
         <span class="tech-only mono">0 positive · {{ ns.portal_negative }} negative</span>
       </p>
       {% endif %}
-
       <div class="trace-list{% if match_count > 3 %} is-capped{% endif %}">
         {% for match in matches %}
         <article class="trace">
@@ -46,33 +43,31 @@
             <div>
               <span class="trace__label friendly-only">{% if match.sources %}Online image{% else %}Uploaded image{% endif %}</span>
               <code class="tech-only">{{ match.hash_display or match.phash }}</code>
-              <span class="trace__method">
+              <span class="trace__method tech-only">
                 {{ match.match_method_label }}
                 {%- if match.distance is not none %}
-                <span class="friendly-only">· {{ ((64 - match.distance) / 64 * 100) | round | int }}% similar</span>
                 <span class="tech-only">· dist {{ match.distance }}</span>
                 {%- endif %}
               </span>
             </div>
             {% if match.local and match.local.inlier_ratio is not none %}
             {% set pct = "%.0f"|format(match.local.inlier_ratio * 100) %}
-            <div class="meter" title="{{ pct }}% of matched features agree">
+            <div class="meter tech-only" title="{{ pct }}% of matched features agree">
               <span class="meter__bar"><span style="width: {{ pct }}%"></span></span>
               <span class="mono">{{ pct }}%</span>
             </div>
             {% endif %}
           </div>
-
           <dl class="kv trace__facts">
             {% if match.c2pa_facts %}
-            <dt>C2PA</dt><dd>{{ match.c2pa_facts|join("; ") }}</dd>
+            <dt>Signed records</dt><dd>{{ match.c2pa_facts|join("; ") }}</dd>
             {% endif %}
             {% if match.verification_portals %}
-            <dt>Portals</dt>
+            <dt>User reports</dt>
             <dd>Google {{ match.verification_portals.google_positive }} · OpenAI {{ match.verification_portals.openai_positive }} · Meta {{ match.verification_portals.meta_positive }} · negative {{ match.verification_portals.negative }}</dd>
             {% endif %}
             {% if match.votes %}
-            <dt>Community</dt>
+            <dt>Votes</dt>
             <dd>{{ match.votes.vote_real }} real · {{ match.votes.vote_edited }} edited · {{ match.votes.vote_ai }} AI ({{ match.votes.total_votes }} vote{{ "s" if match.votes.total_votes != 1 }})</dd>
             {% endif %}
             {% if match.local %}
@@ -80,7 +75,6 @@
             <dd class="tech-only mono">{{ match.local.inliers }} inliers / {{ match.local.good_matches }} good ({{ "%.1f"|format(match.local.inlier_ratio * 100) }}%){% if match.local.crop_box %}<br />region [{{ "%.3f"|format(match.local.crop_box[0]) }}, {{ "%.3f"|format(match.local.crop_box[1]) }}, {{ "%.3f"|format(match.local.crop_box[2]) }}, {{ "%.3f"|format(match.local.crop_box[3]) }}]{% endif %}</dd>
             {% endif %}
           </dl>
-
           {% if match.sources and match.local and match.local.crop_box %}
           {% set b = match.local.crop_box %}
           {# The source is a third-party URL, so it only loads when asked. #}
@@ -95,9 +89,9 @@
             </figcaption>
           </figure>
           {% endif %}
-
           {% if match.sources %}
           <div class="cluster">
+            <button type="button" class="btn btn--sm" data-compare="{{ match.sources[0].url }}">Compare with online image</button>
             <a href="{{ url_for('main.analyze', url=match.sources[0].url) }}" class="btn btn--sm" data-analyzing>Analyze source</a>
             {% if match.local and match.local.crop_box %}
             <form action="{{ url_for('main.analyze_matched_region') }}" method="post" data-analyzing>
@@ -124,11 +118,10 @@
     </div>
   </details>
   {% endif %}
-
   {% if containments %}
-  <details class="check" id="contained-regions" data-state="found" open>
+  <details class="check" id="contained-regions" data-state="found">
     <summary class="check__head">
-      <span class="check__title"><span class="check__name">Contained regions</span></span>
+      <span class="check__title"><span class="check__name">Parts seen before</span></span>
       <span class="check__summary">This image contains regions that match previously analyzed images.</span>
       <span class="check__status">{{ status_pill("FOUND", "contained") }}</span>
       {{ icon("chevron", "check__chevron") }}
@@ -141,7 +134,7 @@
               <span class="tech-only">Normalized crop (x, y, w, h)</span>
               <span class="friendly-only">Region</span>
             </th>
-            <th scope="col">Signals</th>
+            <th scope="col">Previous checks</th>
             <th scope="col"><span class="sr-only">Action</span></th>
           </tr>
         </thead>
@@ -173,23 +166,4 @@
     </div>
   </details>
   {% endif %}
-
-  {% for analyzer in analyzers %}
-  {% set row_id = "analyzer-row-" ~ analyzer.slug %}
-  <details
-    class="check"
-    id="{{ row_id }}"
-    data-state="loading"
-    hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug=analyzer.slug) }}"
-    hx-trigger="load"
-    hx-swap="outerHTML"
-  >
-    <summary class="check__head">
-      <span class="check__title"><span class="check__name">{{ analyzer.name }}</span></span>
-      <span class="check__summary">Running…</span>
-      <span class="check__status">{{ status_pill("LOADING") }}</span>
-      {{ icon("chevron", "check__chevron") }}
-    </summary>
-  </details>
-  {% endfor %}
 </div>

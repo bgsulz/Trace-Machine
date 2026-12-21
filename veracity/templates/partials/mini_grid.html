@@ -3,99 +3,23 @@
 <div class="mini-grid" data-analysis-id="{{ analysis_id }}">
   {# Top bar: Full analysis link #}
   <header class="mini-header">
-    <div
-      class="mini-vote-summary"
-      id="mini-vote-summary"
-      hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='human', mini=1) }}"
-      hx-trigger="load"
-      hx-select=".vote-bar-wrap"
-      hx-swap="innerHTML"
-    >
-      <div class="vote-bar-wrap">
-        <span class="mini-loading">Loading...</span>
-      </div>
+    {% from "partials/vote_bar.html" import render_vote_bar %}
+    <div class="mini-vote-summary" id="mini-vote-summary">
+      <div class="vote-bar-wrap">{{ render_vote_bar(rows.human.data.overall_breakdown, compact=True) }}</div>
     </div>
-    {% if analysis_link %}
-    <a
-      href="{{ analysis_link }}"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="mini-full-link"
-    >Full Analysis &rarr;</a>
-    {% endif %}
+    <a href="{{ url_for('main.view_analysis', analysis_id=analysis_id) }}" target="_blank"
+       rel="noopener noreferrer" class="mini-full-link">Full Analysis &rarr;</a>
   </header>
-
-  {# Main content: 2-column layout #}
   <div class="mini-columns">
-    {# Left column: C2PA (larger) #}
-    <div
-      class="mini-card mini-card-c2pa"
-      id="mini-card-c2pa"
-      hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='c2pa', mini=1) }}"
-      hx-trigger="load"
-      hx-swap="innerHTML"
-    >
-      <div class="mini-card-content">
-        <div class="mini-card-title">C2PA</div>
-        <div class="mini-card-status loading">Loading...</div>
-      </div>
+    <div class="mini-card mini-card-c2pa" id="mini-card-c2pa">
+      {% with row=rows.c2pa %}{% include "partials/analyzers/mini/c2pa.html" %}{% endwith %}
     </div>
-
-    {# Right column: Metadata + watermarks + community stacked #}
     <div class="mini-right-column">
-      <div
-        class="mini-card"
-        id="mini-card-exif"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='exif', mini=1) }}"
-        hx-trigger="load"
-        hx-swap="innerHTML"
-      >
-        <div class="mini-card-content">
-          <div class="mini-card-title">Metadata</div>
-          <div class="mini-card-status loading">Loading...</div>
-        </div>
+      {% for slug, row in rows.items() if slug != "c2pa" %}
+      <div class="mini-card" id="mini-card-{{ slug }}">
+        {% include "partials/analyzers/mini/" ~ slug ~ ".html" %}
       </div>
-
-      {% if invisible_watermarks_enabled %}
-      <div
-        class="mini-card"
-        id="mini-card-invisible"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='invisible', mini=1) }}"
-        hx-trigger="load"
-        hx-swap="innerHTML"
-      >
-        <div class="mini-card-content">
-          <div class="mini-card-title">Invisible</div>
-          <div class="mini-card-status loading">Loading...</div>
-        </div>
-      </div>
-      {% endif %}
-
-      <div
-        class="mini-card"
-        id="mini-card-synthid"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='synthid', mini=1) }}"
-        hx-trigger="load"
-        hx-swap="innerHTML"
-      >
-        <div class="mini-card-content">
-          <div class="mini-card-title">Portals</div>
-          <div class="mini-card-status loading">Loading...</div>
-        </div>
-      </div>
-
-      <div
-        class="mini-card"
-        id="mini-card-human"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=analysis_id, slug='human', mini=1) }}"
-        hx-trigger="load"
-        hx-swap="innerHTML"
-      >
-        <div class="mini-card-content">
-          <div class="mini-card-title">Community</div>
-          <div class="mini-card-status loading">Loading...</div>
-        </div>
-      </div>
+      {% endfor %}
     </div>
   </div>
 

@@ -3,7 +3,9 @@
 
   {% if row.status == "FOUND" %}
   <div class="mini-card-status found">
-    {% if row.data.signature_status == "valid" %}
+    {% if row.data.trust_assessment and row.data.trust_assessment.overall_severity == "error" %}
+    Signer unverified
+    {% elif row.data.signature_status == "valid" %}
     <span class="mini-icon">&#10003;</span> Signed
     {% elif row.data.signature_status == "invalid" %}
     <span class="mini-icon">&#9888;</span> Invalid

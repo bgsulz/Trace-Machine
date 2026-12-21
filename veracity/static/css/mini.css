@@ -52,7 +52,9 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .mini-right-column .mini-card { flex: 1; min-height: 0; }
+  .mini-right-column { overflow-y: auto; }
+  .mini-right-column .mini-card { flex: 1 0 auto; }
+  .mini-card.mini-card-c2pa { overflow: auto; }
 
   .mini-card {
     background: var(--surface);
@@ -78,6 +80,7 @@
     min-width: 0;
   }
   .mini-card-title {
+    flex-wrap: wrap;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.04em;
@@ -157,6 +160,8 @@
     margin-top: auto;
   }
   .mini-vote-buttons form { flex: 1; margin: 0; }
+  .provider-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+  .htmx-request .mini-vote-btn { background: var(--accent-bg); border-color: var(--accent); }
   .mini-vote-btn {
     width: 100%;
     display: inline-flex;
@@ -184,14 +189,6 @@
     background: var(--accent-bg);
     color: var(--accent-strong);
   }
-  .portal-mini-vote .portal-logo {
-    width: auto;
-    height: auto;
-    border: 0;
-    background: none;
-    font-size: 0.9rem;
-  }
-
   .mini-card-search { flex-shrink: 0; }
   .mini-search-links { display: flex; flex-wrap: wrap; gap: var(--space-1); }
   .mini-search-link {

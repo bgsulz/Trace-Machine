@@ -36,31 +36,6 @@ from .synthid_service import PORTAL_RESULTS, PORTALS
 from ..analyzers.human import _build_vote_breakdown
 
 
-_SUMMARY_FALLBACK: dict[str, str] = {
-    "manual": "Manual check required",
-    "loading": "Running\u2026",
-}
-
-
-def _build_analyzer_summary(analysis_id: str) -> list[dict[str, Any]]:
-    """Build the per-check overview from cached analyzer rows."""
-    summary: list[dict[str, Any]] = []
-    for spec in get_active_analyzers():
-        row = load_cached_analyzer_row(analysis_id, spec.slug)
-        if row is None:
-            row = {"status": "LOADING", "summary": ""}
-        status = (row.get("status") or "LOADING").upper()
-        summary.append(
-            {
-                "slug": spec.slug,
-                "name": spec.name,
-                "status": status,
-                "summary": row.get("summary") or _SUMMARY_FALLBACK.get(status.lower(), ""),
-            }
-        )
-    return summary
-
-
 def handle_remote_analysis(image_url: str, vote_slug: str | None, template_name: str):
     if not image_url:
         flash("Please provide an image URL to analyze.")
@@ -107,6 +82,18 @@ def perform_analysis(
     voting_service.persist_source_url(phash, image_url)
     _maybe_auto_vote(phash, auto_vote)
 
+    metadata = analysis_metadata(context, mime_type, source, image_url, crop_box)
+    analysis_id = store_analysis_payload(None, image_bytes, metadata)
+    openai_verify_service.remember_owner(analysis_id)
+    analyzer_rows = _prime_analyzer_rows(analysis_id, context, get_active_analyzers())
+    finish_analysis(analysis_id, context, metadata, analyzer_rows)
+
+    if template_name == "result.html":
+        return redirect(url_for("main.view_analysis", analysis_id=analysis_id))
+    return render_analysis_page(analysis_id, template_name)
+
+
+def analysis_metadata(context, mime_type, source, image_url, crop_box):
     public_url = image_url if source == "url" else None
     analysis_link = url_for("main.analyze", url=public_url) if public_url else None
     full_res_url = None
@@ -129,30 +116,23 @@ def perform_analysis(
         "image_height": context.height,
         "public_url_display": public_url_display,
     }
-    analysis_id = store_analysis_payload(None, image_bytes, metadata)
-    openai_verify_service.remember_owner(analysis_id)
-    analyzer_rows = _prime_analyzer_rows(analysis_id, context, get_active_analyzers())
-    direct_distant = build_direct_and_distant_traces(
-        context,
-        analyzer_rows=analyzer_rows,
-    )
-    # Only run overlay detection when we aren't already looking at a cropped result,
-    # to avoid suggesting a second auto-crop on an already-cropped image.
-    auto_crop = detect_overlay_crop(image_bytes) if crop_box is None else None
-    update_analysis_metadata(
-        analysis_id,
-        {
-            "has_distant_traces": bool(
-                direct_distant and direct_distant.get("distant_matches")
-            ),
-            "direct_distant": _json_safe(direct_distant),
-            "auto_crop": _json_safe(asdict(auto_crop)) if auto_crop else None,
-        },
-    )
+    return metadata
 
-    if template_name == "result.html":
-        return redirect(url_for("main.view_analysis", analysis_id=analysis_id))
-    return render_analysis_page(analysis_id, template_name)
+
+def finish_analysis(analysis_id, context, metadata, analyzer_rows):
+    direct_distant = (
+        build_direct_and_distant_traces(context, analyzer_rows=analyzer_rows)
+        if analysis_id else None
+    )
+    auto_crop = None if metadata["crop_box"] else detect_overlay_crop(context.image_bytes)
+    updates = {
+        "has_distant_traces": bool(direct_distant and direct_distant.get("distant_matches")),
+        "direct_distant": _json_safe(direct_distant),
+        "auto_crop": _json_safe(asdict(auto_crop)) if auto_crop else None,
+    }
+    metadata.update(updates)
+    if analysis_id:
+        update_analysis_metadata(analysis_id, updates)
 
 
 def render_analysis_page(analysis_id: str, template_name: str = "result.html"):
@@ -161,25 +141,36 @@ def render_analysis_page(analysis_id: str, template_name: str = "result.html"):
     if metadata is None:
         return None
 
+    view = report_context(analysis_id, metadata)
+    view["rows"] = prepared_rows(analysis_id, metadata, mini=template_name == "result_mini.html")
+    return render_template(template_name, **view)
+
+
+def prepared_rows(analysis_id, metadata, *, mini=False):
+    """Use cached results directly, including for batch and embedded reports."""
+    rows = {}
+    for spec in get_active_analyzers():
+        row = load_cached_analyzer_row(analysis_id, spec.slug)
+        if row is None:
+            row = _build_analyzer_error_row(spec, "No stored result. Retry this check.")
+        _prepare_row_for_render(row, metadata, "_blank" if mini else None, analysis_id)
+        rows[spec.slug] = row
+    return rows
+
+
+def report_context(analysis_id, metadata):
     public_url = metadata.get("public_url")
-    active_analyzers = get_active_analyzers()
     registry_id = metadata.get("registry_id")
     containments = (
         get_displayable_containments(registry_id) if registry_id is not None else []
     )
     auto_crop = metadata.get("auto_crop") or None
-    return render_template(
-        template_name,
-        image_url=url_for("main.serve_analysis_image", analysis_id=analysis_id),
-        preview_url=url_for("main.serve_analysis_preview", analysis_id=analysis_id),
+    return dict(
+        image_url=url_for("main.serve_analysis_image", analysis_id=analysis_id) if analysis_id else None,
+        preview_url=url_for("main.serve_analysis_preview", analysis_id=analysis_id) if analysis_id else None,
         mime_type=metadata.get("mime_type"),
         source=metadata.get("source", "file"),
-        analyzers=active_analyzers,
-        invisible_watermarks_enabled=any(
-            spec.slug == "invisible" for spec in active_analyzers
-        ),
         tools=generate_external_tools(public_url, analysis_id=analysis_id),
-        analysis_link=metadata.get("analysis_link"),
         analysis_id=analysis_id,
         registry_id=registry_id,
         containments=containments,
@@ -190,7 +181,8 @@ def render_analysis_page(analysis_id: str, template_name: str = "result.html"):
         public_url_display=metadata.get("public_url_display"),
         image_width=metadata.get("image_width"),
         image_height=metadata.get("image_height"),
-        analyzer_summary=_build_analyzer_summary(analysis_id),
+        phash=metadata.get("phash"),
+        whash=metadata.get("whash"),
         auto_crop=auto_crop,
     )
 
@@ -314,7 +306,7 @@ def _prepare_row_for_render(
     row: dict[str, Any],
     metadata: dict[str, Any] | None,
     link_target: str | None,
-    analysis_id: str,
+    analysis_id: str | None,
 ) -> None:
     metadata = metadata or {}
     row_data = dict(row.get("data") or {})
@@ -326,6 +318,7 @@ def _prepare_row_for_render(
 
 
     row["context"] = {
+        "private": analysis_id is None,
         "source": metadata.get("source", "file"),
         "analysis_link": metadata.get("analysis_link"),
         "link_target": link_target,

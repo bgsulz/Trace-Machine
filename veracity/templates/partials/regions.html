@@ -1,0 +1,29 @@
+{# Regions of this image worth re-analyzing on their own: the overlay
+   auto-crop suggestion and any regions already known to contain other
+   analyzed images. Boxes are normalized (left, top, width, height). #}
+{% set regions = [] %}
+{# Once the suggested crop has been analyzed it shows up as a contained
+   region, so drop the duplicate suggestion. #}
+{% set seen = namespace(suggestion=False) %}
+{% if auto_crop and auto_crop.crop_box %}
+{% for region in containments or [] %}
+{% if same_box(region.crop_box, auto_crop.crop_box) %}{% set seen.suggestion = True %}{% endif %}
+{% endfor %}
+{% endif %}
+{% if auto_crop and auto_crop.has_overlay and auto_crop.crop_box and not seen.suggestion %}
+{% set _ = regions.append({"id": "suggested", "kind": "suggested", "box": auto_crop.crop_box, "label": "Suggested crop", "title": auto_crop.method}) %}
+{% endif %}
+{% for region in containments or [] %}
+{% set _ = regions.append({"id": "contained-" ~ loop.index, "kind": "contained", "box": region.crop_box, "label": "Region " ~ loop.index, "title": "Contains a previously analyzed image"}) %}
+{% endfor %}
+
+{% for region in regions %}
+<button
+  type="button"
+  class="region region--{{ region.kind }}"
+  id="region-{{ region.id }}"
+  style="left: {{ region.box[0] * 100 }}%; top: {{ region.box[1] * 100 }}%; width: {{ region.box[2] * 100 }}%; height: {{ region.box[3] * 100 }}%;"
+  data-region="{{ region.box|join(',') }}"
+  title="{{ region.title }}"
+><span class="region__label">{{ region.label }}</span></button>
+{% endfor %}

@@ -38,8 +38,8 @@
    thumbnail is used as the drag preview (see app.js). #}
 {% macro drag_chip(src, label, title="") -%}
 <span class="drag-chip" {% if title %}title="{{ title }}"{% endif %}>
-  <img class="drag-chip__thumb" src="{{ src }}" alt="" draggable="false" />
+  <img class="drag-chip__thumb" loading="lazy" src="{{ src }}" alt="" draggable="false" />
   <span>{{ label }}</span>
-  <img class="drag-chip__hit" src="{{ src }}" alt="{{ label }}" draggable="true" data-drag-out />
+  <img class="drag-chip__hit" loading="lazy" src="{{ src }}" alt="{{ label }}" draggable="true" data-drag-out />
 </span>
 {%- endmacro %}

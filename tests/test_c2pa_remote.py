@@ -140,3 +140,15 @@ def test_provenance_url_is_read_from_xmp():
     assert _remote_manifest_url("remote: something", xmp) == "https://cdn.example/m.c2pa"
     element = b"<x:xmpmeta><dcterms:provenance> https://cdn.example/e.c2pa </dcterms:provenance></x:xmpmeta>"
     assert _remote_manifest_url("remote", element) == "https://cdn.example/e.c2pa"
+
+
+def test_private_check_does_not_request_linked_credentials(app, manifest_server):
+    import io
+
+    image, manifest_server["body"] = _split_manifest(manifest_server["url"])
+    app.config["SAFE_FETCH_ALLOW_PRIVATE"] = True
+    result = app.test_client().post("/check", data={
+        "private": "1", "file": (io.BytesIO(image), "private.png"),
+    })
+    assert b"Private checks skip links inside the file" in result.data
+    assert manifest_server["hits"] == []

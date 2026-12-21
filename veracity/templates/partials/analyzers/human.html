@@ -18,7 +18,7 @@
   {% if row.data.has_distant_matches %}
   <p class="notice notice--info">
     <strong>{{ row.data.matches_summary|replace(":", "") }}</strong> Totals above include votes on close copies of this image.
-    <a href="#direct-distant-traces" data-open-target="direct-distant-traces">View in Distant traces</a>
+    <a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a>
   </p>
   {% elif row.data.has_matches %}
   <p class="faint">{{ row.data.direct_only_message }}</p>
@@ -26,7 +26,6 @@
 
   <fieldset class="vote">
     <legend>Your assessment</legend>
-    <p class="faint">Only vote if you're confident. Community votes are one signal among many, not a ruling.</p>
     <div class="vote__options">
       {% for option in vote_options %}
       <form

@@ -4,8 +4,9 @@ import json
 import math
 from collections.abc import Callable
 from io import BytesIO
+from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, make_response, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, make_response, redirect, render_template, request, send_file, url_for
 from PIL import Image, ImageOps
 
 from ... import ingestion
@@ -21,9 +22,10 @@ from ...analyzers.manager import _format_result, get_analyzer_spec
 from ...services.containment_service import save_containment_link
 from ...services.remote_image_service import fetch_remote_image
 from ...registry import prepare_analysis_context
-from ...services.preview_service import PreviewError, cached_display_jpeg
+from ...services.preview_service import PreviewError, cached_display_jpeg, thumbnail_jpeg
 from ...services.reporting import build_report_payload
 from ...services.voting_service import VOTE_CHOICES
+from ...services.workspace import stream_check
 
 MIN_CROP_PIXELS = 150
 MIN_CROP_ENTROPY_LOOSE = 0.5
@@ -34,6 +36,56 @@ def register_analysis_routes(
     bp: Blueprint,
     expired_analysis_response: Callable[[], object],
 ) -> None:
+    @bp.get("/examples/<name>/thumbnail")
+    def sample_thumbnail(name):
+        if name not in {"bottle", "infrared_tree"}:
+            abort(404)
+        path = Path(current_app.static_folder, "info_images", name + ".png")
+        return send_file(BytesIO(thumbnail_jpeg(path.read_bytes())), mimetype="image/jpeg",
+                         max_age=86400)
+
+    @bp.post("/check")
+    def check():
+        """Interactive checks never redirect, including private URLs and crops."""
+        private = request.form.get("private") not in (None, "", "0")
+        parent = request.form.get("parent")
+        upload = request.files.get("file")
+        url = (request.form.get("image_url") or "").strip()
+        box = None
+        parent_id = None
+        upgraded = False
+        try:
+            if parent:
+                payload = load_analysis_payload(parent)
+                if not payload:
+                    return jsonify(error="This image has expired. Choose it again."), 410
+                data, meta = payload
+                parent_id = meta.get("registry_id")
+                url = None
+            elif upload:
+                data = upload.read()
+                ingestion.validate_image_bytes(data)
+                mime = ingestion.sniff_mime_type(data, upload.mimetype)
+                url = None
+            elif url:
+                fetched = fetch_remote_image(url)
+                data, mime = fetched.image_bytes, fetched.mime_type
+                url, upgraded = fetched.fetch_url, fetched.upgraded
+            else:
+                return jsonify(error="Choose an image or paste its link."), 400
+
+            if parent or "crop_left" in request.form:
+                box = _parse_normalized_box(request.form)
+                if not box:
+                    return jsonify(error="Select an area inside the image."), 400
+                data, box = _crop_image_bytes(data, box)
+                mime = "image/png"
+        except (ingestion.IngestionError, ValueError, Image.DecompressionBombError) as exc:
+            return jsonify(error=str(exc)), 400
+
+        return stream_check(data, mime, private=private, url=url, crop_box=box,
+                            parent_registry_id=parent_id, upgraded=upgraded)
+
     @bp.route("/analysis/<analysis_id>")
     def view_analysis(analysis_id: str):
         page = render_analysis_page(analysis_id)
@@ -90,6 +142,8 @@ def register_analysis_routes(
 
         image_bytes, metadata = payload
         mime_type = metadata.get("mime_type", "application/octet-stream")
+        if request.args.get("small") == "1":
+            return send_file(BytesIO(thumbnail_jpeg(image_bytes)), mimetype="image/jpeg", max_age=3600)
         if mime_type in ingestion.BROWSER_DISPLAYABLE:
             return send_file(BytesIO(image_bytes), mimetype=mime_type, max_age=3600)
 
@@ -217,6 +271,8 @@ def register_analysis_routes(
                 vote_slug = None
             return handle_remote_analysis(image_url, vote_slug, "result.html")
 
+        if request.form.get("private"):
+            return check()
         file = request.files.get("file")
         image_url = (request.form.get("image_url") or "").strip()
         if (not file or not file.filename) and image_url:
@@ -312,6 +368,8 @@ def _crop_image_bytes(
             )
 
         buffer = BytesIO()
+        # Pillow otherwise copies the parent's EXIF into the new PNG.
+        cropped.info.pop("exif", None)
         cropped.save(buffer, format="PNG")
         sanitized_box = (
             left_px / img_width,

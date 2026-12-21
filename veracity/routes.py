@@ -17,13 +17,14 @@ from flask import (
 from flask_wtf.csrf import CSRFError
 
 from .analyzers.manager import get_active_analyzers
-from .services.config_service import DONATION_GOAL_CENTS, get_global_config
 from .web.routes.analysis import register_analysis_routes
 from .web.routes.batch_api import register_batch_api_routes
 from .web.routes.community import register_community_routes
+from .web.findings import describe
 from .web.ui import graph_outline, humanize_key, none_note, same_box, short_name, status_ui
 
 bp = Blueprint("main", __name__)
+bp.add_app_template_global(describe, "describe")
 bp.add_app_template_global(status_ui, "status_ui")
 bp.add_app_template_global(short_name, "short_name")
 bp.add_app_template_global(none_note, "none_note")
@@ -54,6 +55,8 @@ def handle_csrf_error(error):
     session_missing = "session token is missing" in (error.description or "")
     message = NO_SESSION_MESSAGE if session_missing else STALE_FORM_MESSAGE
 
+    if request.endpoint == "main.check":
+        return {"error": message + " Reload the page to continue."}, 400
     if request.headers.get("HX-Request"):
         response = make_response("", 200)
         if session_missing:
@@ -99,17 +102,7 @@ def _expired_analysis_response():
 
 @bp.route("/")
 def index():
-    config = get_global_config()
-    total_cents = config.total_donated_cents
-    progress = min(total_cents / DONATION_GOAL_CENTS, 1) if DONATION_GOAL_CENTS else 0
-    return render_template(
-        "index.html",
-        donation_total_cents=total_cents,
-        donation_goal_cents=DONATION_GOAL_CENTS,
-        donation_progress_percent=round(progress * 100, 2),
-        donation_goal_met=total_cents >= DONATION_GOAL_CENTS,
-        analyzers=get_active_analyzers(),
-    )
+    return render_template("index.html")
 
 
 @bp.route("/info")

@@ -1,34 +1,48 @@
 {% extends "base.html" %}
 {% block title %}How it works · Trace Machine{% endblock %}
+{% set guides = {
+  "c2pa": ("Editing history", "A camera or app can sign a record of how it made or changed an image. You can see who signed it, what they recorded and whether we could verify the signature. A signed record can't tell you if the scene was staged."),
+  "exif": ("File information", "Some files name a camera, an editing app or an AI tool. A file may even contain the words used to generate the image. These details can be changed or removed."),
+  "invisible": ("Hidden watermarks", "Some tools leave a pattern in the pixels. Trace Machine can read a few kinds of these marks. Other marks need a separate check with the company that made the tool."),
+  "synthid": ("Checks by AI providers", "You can send an image to a provider to check for its own marks. Reports from other people are labeled separately from automated results. A check on a similar image applies to that copy."),
+  "human": ("Community opinions", "People can share their best guess about an image. Votes may include close copies. They are kept separate from what we found in the file.")
+} %}
 {% block content %}
 <header class="page-head">
   <div>
     <h1>How it works</h1>
-    <p>What each check looks for, what it can show, and where it falls short.</p>
+    <p>Trace Machine looks for clues about an image’s history. It can’t decide whether the scene is real.</p>
   </div>
+  <label class="switch"><input type="checkbox" role="switch" data-tech-toggle /> Technical details</label>
 </header>
-
 <div class="info-layout">
   <nav class="info-toc" aria-label="Checks">
     <h2 class="info-toc__title">Checks</h2>
     <ol>
       {% for analyzer in analyzers %}
-      <li><a href="#info-{{ analyzer.slug }}">{{ analyzer.name }}</a></li>
+      <li><a href="#info-{{ analyzer.slug }}">{{ guides.get(analyzer.slug, (analyzer.name,))[0] }}</a></li>
       {% endfor %}
+      <li><a href="#info-privacy">Privacy</a></li>
     </ol>
   </nav>
-
   <div>
     {% for analyzer in analyzers %}
     {% set info_id = "info-" ~ analyzer.slug %}
+    {% set title, explanation = guides.get(analyzer.slug, (analyzer.name, analyzer.tooltip)) %}
     <article class="info-article" id="{{ info_id }}">
-      <h2>{{ analyzer.name }}</h2>
-      {% if analyzer.tooltip %}
-      <p class="lede">{{ analyzer.tooltip }}</p>
-      {% endif %}
-      {% include "partials/analyzer_infos/" ~ info_id ~ ".html" %}
+      <h2><span class="friendly-only">{{ title }}</span><span class="tech-only">{{ analyzer.name }}</span></h2>
+      <p class="friendly-only">{{ explanation }}</p>
+      <div class="tech-only stack">
+        {% include "partials/analyzer_infos/" ~ info_id ~ ".html" %}
+      </div>
     </article>
     {% endfor %}
+    <article class="info-article" id="info-privacy">
+      <h2>Privacy</h2>
+      <p>Standard checks save the file and a report on the server. Anyone with the report link can see the image. Image fingerprints, links and contributions help people find related images.</p>
+      <p>Switch on <strong>Private check</strong> before choosing an image. The server processes the file without adding it to the shared collection or saving a report. Pasting a link still asks the image host for a copy. Private crops stay private.</p>
+      <p>History remembers recent standard checks in this browser. Clearing it removes those links from the browser. Shared reports remain available.</p>
+    </article>
   </div>
 </div>
 {% endblock %}

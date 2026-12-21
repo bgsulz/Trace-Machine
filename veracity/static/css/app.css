@@ -895,93 +895,6 @@
     transform: none;
   }
 
-  /* Tips ------------------------------------------------------------------ */
-  .hint-card {
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
-    padding: var(--space-4) var(--space-5);
-    display: grid;
-    gap: var(--space-4);
-    font-size: var(--text-sm);
-    color: var(--text-2);
-  }
-  .hint-card__actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-  .hint-card__content > * + * { margin-top: var(--space-2); }
-  .hint-card h2,
-  .hint-card h3,
-  .hint-card h4 {
-    color: var(--text);
-    font-size: var(--text-md);
-  }
-
-  /* Intake (drop zone) -------------------------------------------------- */
-  .intake {
-    position: relative;
-    border: 1.5px dashed var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    padding: var(--space-7) var(--space-5);
-    text-align: center;
-    transition: border-color 0.15s, background-color 0.15s;
-  }
-  .intake:hover { border-color: var(--text-3); }
-  .intake.is-dragging {
-    border-color: var(--accent);
-    background: var(--accent-bg);
-  }
-  .intake__icon {
-    font-size: 1.75rem;
-    color: var(--text-3);
-    margin: 0 auto var(--space-3);
-  }
-  .intake__title {
-    font-family: var(--font-brand);
-    font-weight: 400;
-    font-size: var(--text-2xl);
-  }
-  .intake__lede {
-    color: var(--text-2);
-    margin-top: var(--space-2);
-  }
-  .intake__controls {
-    max-width: 34rem;
-    margin: var(--space-5) auto 0;
-  }
-  .intake__or {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    color: var(--text-3);
-    font-size: var(--text-xs);
-    margin: var(--space-3) 0;
-  }
-  .intake__or::before,
-  .intake__or::after {
-    content: "";
-    flex: 1;
-    border-top: var(--hairline);
-  }
-  .intake__hint {
-    margin-top: var(--space-4);
-    font-size: var(--text-xs);
-    color: var(--text-3);
-  }
-
-  .samples {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-    font-size: var(--text-sm);
-    color: var(--text-3);
-  }
-  .samples form { display: contents; }
-
   /* Full-page overlays --------------------------------------------------- */
   .overlay {
     position: fixed;
@@ -992,13 +905,6 @@
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(2px);
   }
-  .overlay__box {
-    text-align: center;
-    display: grid;
-    justify-items: center;
-    gap: var(--space-3);
-    padding: var(--space-6);
-  }
   .overlay__drop {
     width: min(32rem, 80vw);
     border: 2px dashed var(--accent);
@@ -1008,48 +914,6 @@
     color: var(--accent-strong);
     background: var(--surface);
   }
-  .overlay__thumb {
-    width: 9rem;
-    height: 9rem;
-    object-fit: cover;
-    border-radius: var(--radius);
-    border: var(--hairline);
-    background: var(--surface-2);
-  }
-  .overlay__title { font-size: var(--text-lg); font-weight: 600; }
-  .overlay__steps {
-    list-style: none;
-    padding: 0;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--text-3);
-    text-align: left;
-    min-height: 5.5em;
-  }
-  .overlay__steps li { margin: 0; }
-  .overlay__steps li.is-active { color: var(--text); }
-  .overlay__steps li.is-active::before { content: "› "; color: var(--accent); }
-  .overlay__steps li:not(.is-active)::before { content: "  "; white-space: pre; }
-  .progress {
-    width: 12rem;
-    height: 3px;
-    border-radius: 3px;
-    background: var(--border);
-    overflow: hidden;
-  }
-  .progress::after {
-    content: "";
-    display: block;
-    height: 100%;
-    width: 40%;
-    background: var(--accent);
-    animation: indeterminate 1.1s ease-in-out infinite;
-  }
-  @keyframes indeterminate {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(250%); }
-  }
-
   /* Breadcrumb-ish back link ------------------------------------------- */
   .backlink {
     display: inline-flex;

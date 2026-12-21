@@ -34,6 +34,11 @@
     if (event.target === settings) settings.close();
   });
 
+  document.addEventListener("htmx:sendError", () => showToast("Couldn't connect. Please try again."));
+  document.addEventListener("htmx:responseError", event => {
+    if (!event.detail.xhr.getResponseHeader("HX-Trigger")) showToast("That change couldn't be saved. Please try again.");
+  });
+
   // ---- Report helpers ------------------------------------------------------
   // Links that point at a collapsible check open it before scrolling.
   document.addEventListener("click", (event) => {
@@ -46,7 +51,7 @@
   // Drag-out chips: show the visible thumbnail as the drag preview rather
   // than the transparent full-size hit area.
   document.addEventListener("dragstart", (event) => {
-    // Tag every drag that starts on this page so intake.js can tell it apart
+    // Tag every drag that starts on this page so the workspace can tell it apart
     // from files dragged in from elsewhere.
     event.dataTransfer?.setData("application/x-trace-machine", "1");
     const source = event.target.closest?.("[data-drag-out]");
@@ -86,3 +91,27 @@
     }
   });
 })();
+
+// Actions outside the workspace still use standard navigation.
+document.addEventListener("submit", event => {
+  if (event.defaultPrevented || !event.target.matches("[data-analyzing]")) return;
+  const button = event.submitter;
+  if (button) {
+    button.dataset.originalLabel = button.textContent;
+    button.textContent = "Checking…";
+    button.setAttribute("aria-busy", "true");
+  }
+});
+document.addEventListener("click", event => {
+  const link = event.target.closest("a[data-analyzing]");
+  if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey) {
+    link.setAttribute("aria-busy", "true");
+    window.showToast("Opening image…");
+  }
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) document.querySelectorAll("[aria-busy]").forEach(el => {
+    el.removeAttribute("aria-busy");
+    if (el.dataset.originalLabel) el.textContent = el.dataset.originalLabel;
+  });
+});

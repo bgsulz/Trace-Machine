@@ -1,0 +1,26 @@
+{% from "partials/macros/ui.html" import icon, drag_chip %}
+<div class="image-caption">
+  <span>{% if crop_box %}Cropped region{% elif public_url %}<a href="{{ public_url }}" target="_blank" rel="noopener noreferrer">{{ public_url_display }}</a>{% elif source == "url" %}Image from a link{% else %}Uploaded image{% endif %}</span>
+  <span>{{ image_width }} × {{ image_height }} px · {{ mime_type.split('/')[-1]|upper }}</span>
+</div>
+{% if analysis_id %}
+<details class="image-tools">
+  <summary>Image tools</summary>
+  <div class="cluster">
+    <a class="btn btn--sm" href="{{ image_url }}" download="trace-machine-{{ analysis_id[:8] }}.{{ mime_type.split('/')[-1] }}">{{ icon("download") }} Download image</a>
+    {{ drag_chip(preview_url, "Drag out", "Drag this image into another window") }}
+    {% for tool in tools %}{% for link in tool.links %}
+    <a class="btn btn--sm" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">Search {{ link.label }} {{ icon("external") }}</a>
+    {% endfor %}{% endfor %}
+  </div>
+</details>
+{% endif %}
+{% if full_res_url %}
+<p class="notice">This may be a smaller copy. <a href="{{ url_for('main.analyze', url=full_res_url) }}" data-analyzing>Check the full-size image</a></p>
+{% endif %}
+<dl class="kv tech-only media-facts">
+  {% if phash %}<dt>pHash</dt><dd class="mono">{{ phash }}</dd>{% endif %}
+  {% if whash %}<dt>wHash</dt><dd class="mono">{{ whash }}</dd>{% endif %}
+  {% if crop_box %}<dt>Crop box</dt><dd class="mono">{{ crop_box|join(", ") }}</dd>{% endif %}
+  {% if analysis_id %}<dt>Analysis</dt><dd class="mono">{{ analysis_id }}</dd>{% endif %}
+</dl>

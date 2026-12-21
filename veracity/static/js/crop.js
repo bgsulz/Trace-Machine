@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const submit = document.getElementById("crop-submit");
   const startButton = document.getElementById("crop-start");
   const hint = document.getElementById("crop-hint");
-  const regions = Array.from(stage.querySelectorAll(".region"));
+
   const MIN_PX = Number(stage.dataset.minPx) || 150;
   const MIN_NORM = 0.02; // smallest box the handles allow, as a fraction of the image
   const CLICK_SLOP = 4; // px of movement before a press becomes a drag
@@ -59,7 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activeBar.hidden = !active;
     if (hint) hint.hidden = active;
     // Hidden regions shouldn't stay in the tab order.
-    regions.forEach((region) => { region.tabIndex = active ? -1 : 0; });
+    stage.querySelectorAll(".region").forEach((region) => { region.tabIndex = active ? -1 : 0; });
 
     // Keep focus in the toolbar that's now visible.
     const focusLost = document.activeElement === document.body || !document.activeElement?.offsetParent;
@@ -80,6 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function select(next, options) {
+    stage.dispatchEvent(new Event("crop-change"));
     sel = next ? { ...next } : null;
     render(options);
   }
@@ -98,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ---- Drawing, moving, and resizing ------------------------------------
   stage.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || gesture) return; // one pointer at a time
+    if (event.button !== 0 || gesture || (!sel && stage.closest(".zoomed"))) return; // one pointer at a time
     const region = event.target.closest(".region");
     const handle = event.target.closest("[data-handle]");
     const insideSelection = event.target.closest("#crop-selection");
@@ -218,7 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!region) return;
     event.preventDefault();
     select(boxFromRegion(region));
-    stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    stage.scrollIntoView({ block: "nearest", behavior: "instant" });
   });
 
   // Hovering a shortcut highlights the region it will select.
@@ -249,16 +250,11 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const [name, value] of Object.entries(fields)) {
       form.querySelector(`input[name="${name}"]`).value = value.toFixed(6);
     }
-    // Disable after the browser has captured the submission, so a second
-    // Enter/click can't start another analysis.
-    setTimeout(() => { submit.disabled = true; }, 0);
   }, true);
 
-  // Returning via the back button restores the page from bfcache.
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) render();
+  image.addEventListener("load", () => render());
+  stage.addEventListener("reset-crop", () => {
+    cancelGesture();
+    select(null);
   });
-
-  if (image.complete) render();
-  else image.addEventListener("load", () => render(), { once: true });
 });

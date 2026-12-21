@@ -1,12 +1,14 @@
 {% from "partials/vote_bar.html" import render_vote_bar %}
 
 {# Out-of-band swap to update header vote bar when voting #}
+{% if request.headers.get("HX-Request") %}
 <div class="mini-vote-summary" id="mini-vote-summary" hx-swap-oob="true">
   <div class="vote-bar-wrap">
     {{ render_vote_bar(row.data.overall_breakdown, compact=True) }}
   </div>
 </div>
 
+{% endif %}
 <div class="mini-card-content" data-status="{{ row.status }}">
   <div class="mini-card-title">Community</div>
 

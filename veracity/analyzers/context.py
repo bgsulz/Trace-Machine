@@ -9,7 +9,7 @@ class AnalysisContext:
     image_bytes: bytes
     phash: str
     whash: str
-    registry_id: int
+    registry_id: int | None
     neighbors: List[object]
     width: int = 0
     height: int = 0

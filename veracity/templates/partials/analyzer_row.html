@@ -1,47 +1,58 @@
-{% from "partials/macros/ui.html" import icon, status_pill, signal_chip %}
-{% set ui = status_ui(row.status, row.slug) %}
-{% set details_template = row.template or "partials/analyzers/default.html" %}
-{% set link_target = row.context.link_target if row.context else None %}
-{% set expand_by_default = ui.state in ("found", "action", "error") or row.slug == "human" %}
-
-<details class="check" id="analyzer-row-{{ row.slug }}" data-state="{{ ui.state }}" {{ 'open' if expand_by_default else '' }}>
-  <summary class="check__head">
-    <span class="check__title">
-      <span class="check__name">{{ row.name }}</span>
-      {% if row.info_id %}
-      <a
-        class="check__info"
-        href="{{ url_for('main.analyzer_info') }}#{{ row.info_id }}"
-        title="{{ row.tooltip or 'How this check works' }}"
-        aria-label="How {{ row.name }} works"
-        {% if link_target %}target="{{ link_target }}" rel="noopener noreferrer"{% endif %}
-      >{{ icon("info") }}</a>
+{% from "partials/macros/ui.html" import icon, signal_chip, status_pill %}
+{% set finding = describe(row) %}
+{% set shared = row.slug in ("human", "synthid") %}
+{% set retry = row.context.analysis_id and not shared %}
+<details class="result-row" {% if request.headers.get("HX-Request") %}open{% endif %} id="analyzer-row-{{ row.slug }}" data-state="{{ finding.state }}">
+  <summary>
+    <span class="result-label">
+      <span class="friendly-only">{{ finding.title }}</span>
+      <span class="tech-only">{{ row.name }} {{ status_pill(row.status, row.slug) }}</span>
+      {% if shared %}<span class="result-text">{{ finding.message }}</span>
+      {% else %}
+      <span class="result-text friendly-only">{{ finding.message }}</span>
+      <span class="result-text tech-only">{{ row.summary }}</span>
+      {% endif %}
+      {% if finding.explanation and finding.state == 'found' %}
+      <span class="result-note friendly-only">{{ finding.explanation }}</span>
       {% endif %}
     </span>
-    {% if row.summary %}<span class="check__summary">{{ row.summary }}</span>{% endif %}
-    <span class="check__status">{{ status_pill(row.status, row.slug) }}</span>
     {{ icon("chevron", "check__chevron") }}
   </summary>
-  <div class="check__body">
-    {% if row.status == "ERROR" %}
-    <div class="cluster">
-      <button
-        type="button"
-        class="btn btn--sm"
-        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=row.context.analysis_id, slug=row.slug, refresh=1) }}"
-        hx-target="#analyzer-row-{{ row.slug }}"
-        hx-swap="outerHTML"
-      >{{ icon("refresh") }} Retry</button>
+  <div class="result-body stack">
+    {% if not shared %}
+    <div class="friendly-only stack-sm">
+      {% if finding.explanation and finding.state != 'found' %}<p>{{ finding.explanation }}</p>{% endif %}
+      {% if row.slug == "exif" %}
+      <dl class="kv">
+        {% for item in row.data.friendly_summary or [] %}<dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>{% endfor %}
+      </dl>
+      {% elif row.slug == "c2pa" and row.status == "FOUND" %}
+      <dl class="kv">
+        {% if row.data.producer %}<dt>Product</dt><dd>{{ row.data.producer }}</dd>{% endif %}
+        {% if row.data.signature_info and row.data.signature_info.time %}<dt>Recorded time</dt><dd>{{ row.data.signature_info.time }}</dd>{% endif %}
+        {% for action in row.data.actions or [] if action.action_display %}
+        <dt>Recorded step</dt><dd>{{ action.action_display }}</dd>
+        {% endfor %}
+      </dl>
+      {% endif %}
+      {% if finding.state == "related" %}<a href="#direct-distant-traces" data-open-target="direct-distant-traces">See similar images</a>{% endif %}
     </div>
-    {% else %}
-    {% if ui.state == "none" and none_note(row.slug) %}
-    <p class="check__note">{{ none_note(row.slug) }}</p>
+    {% elif row.slug == "human" %}<p>{{ finding.explanation }}</p>{% endif %}
+    {% if row.status != "ERROR" %}
+    <div {% if not shared %}class="tech-only"{% endif %}>
+      {% include row.template or "partials/analyzers/default.html" %}
+    </div>
     {% endif %}
-    {% include details_template %}
-    {% endif %}
+    <div class="cluster">
+      {% if row.info_id %}<a href="{{ url_for('main.analyzer_info') }}#{{ row.info_id }}" target="_blank" rel="noopener">How this check works {{ icon("external") }}</a>{% endif %}
+      {% if retry or (row.status == 'ERROR' and row.context.analysis_id) %}
+      <button type="button" class="btn btn--sm {{ 'tech-only' if row.status != 'ERROR' else '' }}"
+        hx-get="{{ url_for('main.analyzer_fragment', analysis_id=row.context.analysis_id, slug=row.slug, refresh=1) }}"
+        hx-target="#analyzer-row-{{ row.slug }}" hx-swap="outerHTML" hx-disabled-elt="this">{{ icon("refresh") }} {{ "Retry" if row.status == "ERROR" else "Run again" }}</button>
+      {% endif %}
+    </div>
   </div>
 </details>
-
 {% if request.headers.get("HX-Request") %}
 {{ signal_chip(row.slug, row.name, row.status, row.summary, oob=True) }}
 {% endif %}

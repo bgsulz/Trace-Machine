@@ -7,23 +7,20 @@
     <title>{% block title %}Trace Machine{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quando&display=swap" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}" />
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" />
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tech_mode.js') }}"></script>
     <script
-      src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js"
+      src="{{ url_for('static', filename='vendor/htmx-2.0.8.min.js') }}"
       integrity="sha384-/TgkGk7p307TH7EXJDuUlgG3Ce1UVolAOFopFekQkkXihi5u/6OCvVKyz1W+idaz"
       crossorigin="anonymous"
       defer
     ></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/intake.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/hints.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/recent.js') }}" defer></script>
     {% block head_extra %}{% endblock %}
   </head>
   <body>
@@ -32,18 +29,18 @@
     <header class="site-header">
       <div class="container site-header__inner">
         <a class="brand" href="{{ url_for('main.index') }}">
+          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="9" fill="var(--accent)"/>
+            <path d="M8 14V9h5m10 0h5v5m0 8v5h-5m-10 0H8v-5M6 18h24" fill="none" stroke="var(--on-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
           <span class="brand__name">Trace Machine</span>
         </a>
-
-        {% if endpoint != "main.index" %}
-        <div class="header-intake">
-          {% with variant = "compact" %}{% include "partials/analyzer_form.html" %}{% endwith %}
-        </div>
-        {% endif %}
-
         <nav class="site-nav" aria-label="Primary">
-          <a class="nav-home" href="{{ url_for('main.index') }}" {% if endpoint == "main.index" %}aria-current="page"{% endif %}>Analyze</a>
-          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>Batch</a>
+          {% if endpoint not in ["main.index", "main.view_analysis"] %}
+          <a href="{{ url_for('main.index') }}">Check an image</a>
+          {% endif %}
+          <button type="button" id="recent-link" aria-haspopup="dialog">History</button>
+          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>Batch check</a>
           <a href="{{ url_for('main.analyzer_info') }}" {% if endpoint == "main.analyzer_info" %}aria-current="page"{% endif %}>How it works</a>
           <button type="button" id="options-link" aria-haspopup="dialog" aria-label="Settings">
             {{ icon("sliders") }}<span class="nav-label">Settings</span>
@@ -71,7 +68,7 @@
     <dialog id="options-modal" class="dialog" aria-labelledby="options-title">
       <div class="dialog__head">
         <h2 id="options-title" class="eyebrow">Settings</h2>
-        <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="Close" id="options-modal-close">{{ icon("x") }}</button>
+        <button type="button" class="btn btn--sm" id="options-modal-close">Close</button>
       </div>
       <div class="dialog__body">
         <fieldset>
@@ -83,10 +80,6 @@
           </div>
         </fieldset>
         <label class="switch">
-          <input type="checkbox" role="switch" id="hints-checkbox" />
-          <span>Show tips<small>Short explanations for first-time visitors</small></span>
-        </label>
-        <label class="switch">
           <input type="checkbox" role="switch" id="tech-mode-checkbox" data-tech-toggle />
           <span>Technical details<small>Show hashes, raw data, and debug information in reports</small></span>
         </label>
@@ -97,20 +90,17 @@
       <div class="overlay__drop">Drop image to analyze</div>
     </div>
 
-    <div id="analyzing-overlay" class="overlay" hidden role="status" aria-live="polite">
-      <div class="overlay__box">
-        <img class="overlay__thumb" id="analyzing-thumb" alt="" hidden />
-        <p class="overlay__title">Analyzing image…</p>
-        <div class="progress" aria-hidden="true"></div>
-        <ol class="overlay__steps" id="analyzing-steps">
-          <li>Receiving image</li>
-          <li>Computing perceptual hashes</li>
-          <li>Reading C2PA and metadata</li>
-          <li>Looking for similar images</li>
-          <li>Preparing report</li>
-        </ol>
+    <dialog class="dialog" id="recent-dialog" aria-labelledby="recent-title">
+      <header class="dialog__head">
+        <h2 id="recent-title">Recent checks</h2>
+        <form method="dialog"><button class="btn btn--sm">Close</button></form>
+      </header>
+      <div class="dialog__body">
+        <p class="muted">This browser remembers up to 20 report links. Clearing them leaves shared reports intact.</p>
+        <div id="recent-list"></div>
+        <button id="clear-recent" type="button" class="btn">Clear history</button>
       </div>
-    </div>
+    </dialog>
 
     <div id="toast-container" aria-live="polite" aria-atomic="true"
       {% with messages = get_flashed_messages() %}

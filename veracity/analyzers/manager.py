@@ -81,11 +81,11 @@ def get_active_analyzers() -> tuple[AnalyzerSpec, ...]:
     )
 
 
-def run_all_analyzers(
+def iter_analyzer_rows(
     context: AnalysisContext,
     analyzers: Iterable[AnalyzerSpec] | None = None,
-) -> list[dict[str, object]]:
-    """Execute all analyzers in parallel and normalize their outputs."""
+) -> Iterable[dict[str, object]]:
+    """Yield independent results as each worker finishes."""
     specs: Sequence[AnalyzerSpec]
     if analyzers is None:
         specs = get_active_analyzers()
@@ -93,9 +93,8 @@ def run_all_analyzers(
         specs = tuple(analyzers)
 
     if not specs:
-        return []
+        return
 
-    results_map: dict[str, AnalyzerOutput] = {}
     future_spec: dict[Future[AnalyzerOutput], AnalyzerSpec] = {}
     start_times: dict[Future[AnalyzerOutput], float] = {}
 
@@ -129,9 +128,17 @@ def run_all_analyzers(
                 )
                 res = raw
 
-            results_map[spec.name] = _format_result(spec, res)
+            yield _format_result(spec, res)
 
-    return [results_map[spec.name] for spec in specs]
+
+def run_all_analyzers(
+    context: AnalysisContext,
+    analyzers: Iterable[AnalyzerSpec] | None = None,
+) -> list[dict[str, object]]:
+    """Preserve plugin order for callers that need a complete report."""
+    specs = get_active_analyzers() if analyzers is None else tuple(analyzers)
+    rows = {row["name"]: row for row in iter_analyzer_rows(context, specs)}
+    return [rows[spec.name] for spec in specs]
 
 
 def _run_in_context(

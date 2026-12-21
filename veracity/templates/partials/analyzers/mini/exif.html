@@ -2,7 +2,7 @@
   <div class="mini-card-title">Metadata</div>
   {% if row.status == "FOUND" and row.data.findings %}
   <div class="mini-card-status found">
-    <span class="mini-icon">&#9888;</span> AI metadata
+    AI tool settings
   </div>
   {% set first_finding = row.data.findings[0] %}
   <div class="mini-card-detail">{{ first_finding.tool }}</div>

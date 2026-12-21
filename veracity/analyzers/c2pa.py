@@ -166,7 +166,7 @@ def _detect_mime_type(image_bytes: bytes) -> str:
     return "application/octet-stream"
 
 
-def _run_c2pa_tool(image_bytes: bytes) -> dict[str, object]:
+def _run_c2pa_tool(image_bytes: bytes, *, allow_remote: bool = True) -> dict[str, object]:
     """Run the low-level C2PA tool on raw bytes.
 
     Returns a dict with keys: status, summary, data.
@@ -206,7 +206,10 @@ def _run_c2pa_tool(image_bytes: bytes) -> dict[str, object]:
                 "summary": f"Failed to read C2PA manifest: {exc}",
                 "data": {},
             }
-        fetched = _read_remote_manifest(remote_url, mime_type, image_bytes)
+        fetched = (
+            _read_remote_manifest(remote_url, mime_type, image_bytes)
+            if allow_remote else "Private checks skip external credentials."
+        )
         if isinstance(fetched, str):
             return {
                 "status": "REFERENCED",
@@ -315,6 +318,9 @@ def _run_c2pa_tool(image_bytes: bytes) -> dict[str, object]:
 
 def run_c2pa(context: AnalysisContext) -> dict[str, object]:
     """Run the C2PA analyzer with caching based on the analysis context."""
+
+    if context.registry_id is None:
+        return _run_c2pa_tool(context.image_bytes, allow_remote=False)
 
     # 1. Run the tool on the raw bytes ("new" analysis).
     result = _run_c2pa_tool(context.image_bytes)

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import base64
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import current_app
+from flask import copy_current_request_context, has_request_context, current_app
 
 from ..analysis_cache import store_analysis_payload, store_cached_analyzer_row
 from .analysis_service import _format_public_url
@@ -22,7 +21,7 @@ def process_batch_urls(urls: list[str]) -> list[dict]:
     """Process a list of image URLs in parallel.
 
     Returns a list of result dicts, one per unique URL, each containing:
-    - url, analysis_id, error, image_data_url, public_url_display
+    - url, analysis_id, error, metadata, public_url_display
     """
     seen: set[str] = set()
     unique_urls: list[str] = []
@@ -35,10 +34,13 @@ def process_batch_urls(urls: list[str]) -> list[dict]:
     results: dict[str, dict] = {}
 
     with ThreadPoolExecutor(max_workers=5, thread_name_prefix="batch") as executor:
-        future_to_url = {
-            executor.submit(_process_single_url, app, url): url
-            for url in unique_urls
-        }
+        # Give each worker its own context so links to our bundled samples
+        # use the same local-file shortcut as single-image checks.
+        future_to_url = {}
+        for url in unique_urls:
+            worker = (copy_current_request_context(_process_single_url)
+                      if has_request_context() else _process_single_url)
+            future_to_url[executor.submit(worker, app, url)] = url
         for future in as_completed(future_to_url):
             url = future_to_url[future]
             try:
@@ -49,7 +51,6 @@ def process_batch_urls(urls: list[str]) -> list[dict]:
                     "url": url,
                     "analysis_id": None,
                     "error": str(exc) or "Unexpected error",
-                    "image_data_url": None,
                     "public_url_display": _format_public_url(url),
                 }
 
@@ -97,14 +98,10 @@ def _do_process_url(url: str) -> dict:
         if slug:
             store_cached_analyzer_row(analysis_id, slug, row)
 
-    # Build data URL for thumbnail
-    image_b64 = base64.b64encode(image_bytes).decode("ascii")
-    image_data_url = f"data:{mime_type};base64,{image_b64}"
-
     return {
         "url": url,
         "analysis_id": analysis_id,
         "error": None,
-        "image_data_url": image_data_url,
+        "metadata": metadata,
         "public_url_display": public_url_display,
     }

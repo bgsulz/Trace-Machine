@@ -39,6 +39,13 @@ class TestBatchPage:
         assert resp.status_code == 200
         assert b"Maximum" in resp.data
 
+    def test_batch_bundled_example_renders_complete_checks(self, client):
+        url = "http://localhost.localdomain/static/info_images/bottle.png"
+        response = client.post("/batch", data={"urls": url})
+        assert b"Full Analysis" in response.data
+        assert b'hx-trigger="load"' not in response.data
+        assert b'name="vote"' in response.data
+
     def test_invalid_url_format(self, client):
         resp = client.post(
             "/batch",

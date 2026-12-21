@@ -1,159 +1,98 @@
 {% extends "base.html" %}
-{% from "partials/macros/ui.html" import icon, drag_chip %}
-
+{% from "partials/macros/ui.html" import icon %}
 {% block title %}Provenance Report · Trace Machine{% endblock %}
-
-{% set permalink = url_for('main.view_analysis', analysis_id=analysis_id, _external=True) %}
-{% set share_link = (request.host_url.rstrip('/') ~ analysis_link) if analysis_link else permalink %}
-{% set format_label = (mime_type or '').split('/')[-1].upper() if mime_type else None %}
-
 {% block content %}
-<div class="report-layout">
-  <aside class="report-media" aria-label="Analyzed image">
-    {# Regions of this image worth re-analyzing on their own: the overlay
-       auto-crop suggestion and any regions already known to contain other
-       analyzed images. Boxes are normalized (left, top, width, height). #}
-    {% set regions = [] %}
-    {# Once the suggested crop has been analyzed it shows up as a contained
-       region, so drop the duplicate suggestion. #}
-    {% set seen = namespace(suggestion=False) %}
-    {% if auto_crop and auto_crop.crop_box %}
-    {% for region in containments or [] %}
-    {% if same_box(region.crop_box, auto_crop.crop_box) %}{% set seen.suggestion = True %}{% endif %}
-    {% endfor %}
-    {% endif %}
-    {% if auto_crop and auto_crop.has_overlay and auto_crop.crop_box and not seen.suggestion %}
-    {% set _ = regions.append({"id": "suggested", "kind": "suggested", "box": auto_crop.crop_box, "label": "Suggested crop", "title": auto_crop.method}) %}
-    {% endif %}
-    {% for region in containments or [] %}
-    {% set _ = regions.append({"id": "contained-" ~ loop.index, "kind": "contained", "box": region.crop_box, "label": "Region " ~ loop.index, "title": "Contains a previously analyzed image"}) %}
-    {% endfor %}
-
-    <figure class="specimen">
-      <div class="crop-stage" id="crop-stage" data-min-px="150">
-        <img src="{{ preview_url }}" alt="Analyzed image" id="result-image" draggable="false" />
-        {% for region in regions %}
-        <button
-          type="button"
-          class="region region--{{ region.kind }}"
-          id="region-{{ region.id }}"
-          style="left: {{ region.box[0] * 100 }}%; top: {{ region.box[1] * 100 }}%; width: {{ region.box[2] * 100 }}%; height: {{ region.box[3] * 100 }}%;"
-          data-region="{{ region.box|join(',') }}"
-          title="{{ region.title }}"
-        ><span class="region__label">{{ region.label }}</span></button>
-        {% endfor %}
-        <div class="selection" id="crop-selection" hidden>
-          {% for handle in ["nw", "n", "ne", "e", "se", "s", "sw", "w"] %}
-          <span class="selection__handle selection__handle--{{ handle }}" data-handle="{{ handle }}"></span>
-          {% endfor %}
+<div id="check-error" class="notice" role="alert" hidden></div>
+{% include "partials/analyzer_form.html" %}
+<section id="workspace" {% if not analysis_id %}hidden{% endif %} data-id="{{ analysis_id or '' }}" data-crop="{{ '1' if crop_box else '0' }}">
+  <div class="workspace-bar">
+    <button class="btn btn--sm" id="new-check">{{ icon("arrow-left") }} New check</button>
+    <span id="private-label" hidden>Private check</span>
+    <span id="check-progress" role="status"></span>
+    <div class="cluster" id="report-actions">{% include "partials/report_actions.html" %}</div>
+  </div>
+  <div class="report-layout">
+    <aside class="report-media" aria-label="Image viewer">
+      <figure class="specimen" id="viewer">
+        <div class="crop-stage" id="crop-stage" data-min-px="150">
+          <img {% if preview_url %}src="{{ preview_url }}"{% endif %} alt="Image being checked" id="result-image" draggable="false" />
+          <div id="regions">{% include "partials/regions.html" %}</div>
+          <div class="selection" id="crop-selection" hidden>
+            {% for handle in ["nw", "n", "ne", "e", "se", "s", "sw", "w"] %}
+            <span class="selection__handle selection__handle--{{ handle }}" data-handle="{{ handle }}"></span>
+            {% endfor %}
+          </div>
         </div>
-      </div>
-    </figure>
-
-    <form
-      id="crop-form"
-      class="crop-form"
-      method="post"
-      action="{{ url_for('main.crop_analysis', analysis_id=analysis_id) }}"
-      data-analyzing
-    >
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <input type="hidden" name="crop_left" value="0" />
-      <input type="hidden" name="crop_top" value="0" />
-      <input type="hidden" name="crop_width" value="1" />
-      <input type="hidden" name="crop_height" value="1" />
-
-      <div class="media-toolbar" id="crop-idle">
-        <button type="button" class="btn btn--sm" id="crop-start">{{ icon("crop") }} Crop</button>
-        {% if regions and regions[0].kind == "suggested" %}
-        <button type="button" class="btn btn--sm" data-select-region="region-suggested" title="{{ auto_crop.method }}">{{ icon("scan") }} Use suggested crop</button>
-        {% endif %}
-        {{ drag_chip(preview_url, "Drag out", "Drag this image into another window, such as a verification portal") }}
-        <a class="btn btn--sm btn--ghost" href="{{ image_url }}" download="trace-machine-{{ analysis_id[:8] }}">{{ icon("download") }} Image</a>
-      </div>
-
-      <div class="media-toolbar media-toolbar--active" id="crop-active" hidden>
-        <span class="crop-size mono" id="crop-size" aria-live="polite"></span>
-        <button type="submit" class="btn btn--sm btn--primary" id="crop-submit">Analyze selection</button>
-        <button type="button" class="btn btn--sm btn--ghost" id="crop-clear">Clear</button>
-      </div>
-
-      <p class="faint media-note" id="crop-hint">
-        {% if auto_crop and auto_crop.has_overlay %}{{ auto_crop.method }}. {% endif %}Drag on the image to select a region to analyze on its own.
-      </p>
-    </form>
-
-    <dl class="kv media-facts">
-      <dt>Source</dt>
-      <dd>
-        {% if source == "url" and public_url %}
-        <a href="{{ public_url }}" target="_blank" rel="noopener noreferrer" title="{{ public_url }}">{{ public_url_display or public_url }}</a>
-        {% elif crop_box %}
-        Cropped region
-        {% else %}
-        Uploaded file
-        {% endif %}
-      </dd>
-      {% if image_width and image_height %}
-      <dt>Size</dt>
-      <dd class="mono">{{ image_width }} × {{ image_height }} px</dd>
-      {% endif %}
-      {% if format_label %}
-      <dt>Format</dt>
-      <dd class="mono">{{ format_label }}</dd>
-      {% endif %}
-      {% if crop_box %}
-      <dt class="tech-only">Crop box</dt>
-      <dd class="tech-only mono">{% for v in crop_box %}{{ "%.3f"|format(v) }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
-      {% endif %}
-      {% for tool in tools or [] %}
-      <dt>Search the web</dt>
-      <dd class="media-search">
-        {% for link in tool.links %}
-        <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }} {{ icon("external") }}</a>
-        {% endfor %}
-      </dd>
-      {% endfor %}
-      <dt class="tech-only">Analysis</dt>
-      <dd class="tech-only mono">{{ analysis_id }}</dd>
-    </dl>
-
-    {% if full_res_url %}
-    <div class="notice">
-      <p><strong>This looks like a thumbnail.</strong> Checks are more reliable on the original file.</p>
-      <form action="{{ url_for('main.analyze') }}" method="get" data-analyzing>
-        <input type="hidden" name="url" value="{{ full_res_url }}" />
-        <button type="submit" class="btn btn--sm">Analyze full resolution</button>
+        <p id="preview-note" hidden>Opening image…</p>
+      </figure>
+      <form id="crop-form" method="post" action="{{ url_for('main.check') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% for field in ["left", "top", "width", "height"] %}<input type="hidden" name="crop_{{ field }}" />{% endfor %}
+        <div class="media-toolbar" id="crop-idle">
+          <button type="button" class="btn" id="crop-start">{{ icon("crop") }} Crop</button>
+          <button type="button" class="btn" id="zoom">{{ icon("search") }} <span>Zoom in</span></button>
+          <button type="button" class="btn" id="compare">{{ icon("layers") }} Compare</button>
+          <button type="button" class="btn" data-select-region="region-suggested" {% if not auto_crop or not auto_crop.has_overlay %}hidden{% endif %}>{{ icon("scan") }} <span id="suggestion-label">{% if auto_crop and auto_crop.has_overlay %}Use suggested crop{% endif %}</span></button>
+        </div>
+        <div id="crop-active" hidden>
+          <div class="media-toolbar">
+            <span class="crop-size mono" id="crop-size" aria-live="polite"></span>
+            <button type="submit" class="btn btn--primary" id="crop-submit">Check selection</button>
+            <button type="button" class="btn" id="crop-clear">Cancel</button>
+          </div>
+          <p class="crop-help">Drag the corners to resize. Use arrow keys to move or Shift + arrows to resize.</p>
+        </div>
       </form>
-    </div>
-    {% endif %}
-  </aside>
-
-  <section class="report" aria-labelledby="report-title">
-    <header class="report-head">
-      <h1 id="report-title">Provenance Report</h1>
-      <div class="report-head__actions">
+      <nav id="trail" aria-label="Original and crops" hidden></nav>
+      <div id="image-details">{% if analysis_id %}{% include "partials/image_details.html" %}{% endif %}</div>
+    </aside>
+    <section class="report" aria-labelledby="report-title">
+      <header class="report-head">
+        <h1 id="report-title" tabindex="-1">What we found</h1>
         <label class="switch report-tech-toggle">
-          <input type="checkbox" role="switch" data-tech-toggle />
-          <span>Technical details</span>
+          <input type="checkbox" role="switch" data-tech-toggle />Technical details
         </label>
-        <div class="cluster">
-          <button type="button" class="btn btn--sm" id="copy-link-btn" data-copy="{{ share_link }}" data-copy-message="Link copied">
-            {{ icon("link") }} Copy link
-          </button>
-          <a class="btn btn--sm btn--icon" href="{{ url_for('main.export_analysis_json', analysis_id=analysis_id) }}" download="veracity-report-{{ analysis_id }}.json" title="Download JSON" aria-label="Download JSON">{{ icon("download") }}</a>
-          <a class="btn btn--sm btn--icon" href="{{ url_for('main.export_analysis_html', analysis_id=analysis_id) }}" target="_blank" rel="noopener noreferrer" title="Print Report" aria-label="Print Report">{{ icon("printer") }}</a>
-        </div>
+      </header>
+      <p class="scope-note" id="crop-note" {% if not crop_box %}hidden{% endif %}>This is a new file made from the selected area. Its editing history and file details can differ from the original.</p>
+      <p class="scope-note" id="private-note" hidden>Only the file itself was checked. Matching, online checks, votes and saved reports are off.</p>
+      <div id="file-checks">
+        {% for row in (rows or {}).values() if row.slug not in ["synthid", "human"] %}
+          {% include "partials/analyzer_row.html" %}
+        {% endfor %}
       </div>
-    </header>
-
-    {% include "partials/evidence_summary.html" %}
-
-    {% include "partials/analysis_table.html" %}
-  </section>
-</div>
+      <p class="scope-note" id="no-clues" hidden>Sharing an image can strip away clues. If you have the original file, try checking that too.</p>
+      <div id="matches">{% if analysis_id %}{% include "partials/analysis_table.html" %}{% endif %}</div>
+      <div id="other-sources" {% if not analysis_id %}hidden{% endif %}>
+        <h2>Other sources</h2>
+        {% for slug in ["synthid", "human"] %}
+        <div id="slot-{{ slug }}">
+          {% if rows and rows.get(slug) %}{% with row=rows[slug] %}{% include "partials/analyzer_row.html" %}{% endwith %}{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <details class="tech-only overview" {% if not analysis_id %}hidden{% endif %}><summary>Check overview</summary>
+        <div id="overview">{% if rows %}{% with analyzer_summary=rows.values() %}{% include "partials/evidence_summary.html" %}{% endwith %}{% endif %}</div>
+      </details>
+    </section>
+  </div>
+</section>
+<dialog id="compare-dialog" class="dialog" aria-labelledby="compare-title">
+  <header class="dialog__head">
+    <h2 id="compare-title">Compare images</h2>
+    <form method="dialog"><button class="btn btn--sm">Close</button></form>
+  </header>
+  <div class="comparison">
+    <figure><img id="compare-left" alt="Current image" /><figcaption>Current image</figcaption></figure>
+    <figure><img id="compare-right" alt="Second image" referrerpolicy="no-referrer" hidden /><figcaption id="compare-note" role="status"></figcaption></figure>
+  </div>
+  <div class="cluster">
+    <button type="button" class="btn" id="compare-file">Choose another image</button>
+    <input type="file" id="second-file" accept="image/*" hidden />
+    <span class="muted">Files chosen here stay in this browser.</span>
+  </div>
+</dialog>
 {% endblock %}
-
 {% block body_scripts %}
-<script src="{{ url_for('static', filename='js/crop.js') }}"></script>
+<script src="{{ url_for('static', filename='js/crop.js') }}" defer></script>
+<script type="module" src="{{ url_for('static', filename='js/workspace.js') }}"></script>
 {% endblock %}

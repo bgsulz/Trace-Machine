@@ -1,21 +1,7 @@
-{# One row of mini cards per batch image. Each card loads its analyzer's mini
-   template (shared with the extension iframe); batch-specific styling maps the
-   card's data-status to the same found/none/action/off/error states used on
-   the full report. #}
 <div class="batch-strip">
-  {% set batch_slugs = ["c2pa", "exif"] + (["invisible"] if invisible_watermarks_enabled else []) + ["synthid", "human"] %}
-  {% for slug in batch_slugs %}
-  <div
-    class="mini-card batch-strip__card"
-    data-slug="{{ slug }}"
-    hx-get="{{ url_for('main.analyzer_fragment', analysis_id=item.analysis_id, slug=slug, mini=1) }}"
-    hx-trigger="load"
-    hx-swap="innerHTML"
-  >
-    <div class="mini-card-content" data-status="LOADING">
-      <div class="mini-card-title">{{ short_name(slug) }}</div>
-      <div class="mini-card-status loading">Loading…</div>
-    </div>
+  {% for slug, row in item.rows.items() %}
+  <div class="mini-card batch-strip__card" data-slug="{{ slug }}">
+    {% include "partials/analyzers/mini/" ~ slug ~ ".html" %}
   </div>
   {% endfor %}
 </div>

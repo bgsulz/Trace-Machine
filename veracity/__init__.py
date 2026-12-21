@@ -84,6 +84,7 @@ def create_app(test_config=None):
         logger=app.logger,
     )
     app.config.from_mapping(
+        APP_VERSION="2.0",
         SECRET_KEY=secret_key,
         SQLALCHEMY_DATABASE_URI=db_url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
