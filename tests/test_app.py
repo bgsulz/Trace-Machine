@@ -666,3 +666,13 @@ def test_preview_is_cached_and_handles_alpha_and_16bit(app):
         first = cached_display_jpeg("previewtest", heic)
         assert preview_path("previewtest").exists()
         assert cached_display_jpeg("previewtest", b"not used when cached") == first
+
+
+def test_pages_load_the_font_early_and_keep_it(client):
+    page = client.get("/").get_data(as_text=True)
+    font = re.search(r'<link rel="preload" as="font"[^>]*crossorigin href="([^"]+)"', page)
+    # The browser downloads it twice unless this matches the stylesheet.
+    assert font and page.index(font[0]) < page.index("css/app.css")
+    assert font[1].rsplit("/", 1)[1] in client.get("/static/css/app.css").get_data(as_text=True)
+    assert "immutable" in client.get(font[1]).headers["Cache-Control"]
+    assert "immutable" not in client.get("/static/css/app.css").headers["Cache-Control"]

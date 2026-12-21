@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from flask_migrate import Migrate
@@ -159,6 +159,14 @@ def create_app(test_config=None):
     def _security_headers(response):
         # Never let browsers reinterpret a served file (e.g. an upload) as HTML.
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    @app.after_request
+    def _cache_fonts(response):
+        # Without this, browsers ask about the font again on every page. The
+        # files never change, so a new version needs a new filename.
+        if request.endpoint == "static" and request.path.endswith(".woff2") and response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
     return app

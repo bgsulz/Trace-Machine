@@ -7,6 +7,7 @@
     <title>{% block title %}Trace Machine{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    {% include "partials/font.html" %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}" />

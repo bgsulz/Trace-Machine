@@ -16,13 +16,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {% include "partials/font.html" %}
     <title>{{ report.summary.headline }} · Trace Machine</title>
     <style>
       @font-face {
         font-family: "Schibsted Grotesk";
         src: url("{{ url_for('static', filename='fonts/schibsted-grotesk-latin-wght-normal.woff2') }}") format("woff2");
         font-weight: 400 900;
-        font-display: swap;
+        font-display: block;
       }
       :root { color-scheme: light; }
       * { box-sizing: border-box; }
