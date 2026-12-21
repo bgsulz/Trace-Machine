@@ -22,7 +22,7 @@ from .web.routes.batch_api import register_batch_api_routes
 from .web.routes.community import register_community_routes
 from .web.file_details import day, prompt_text
 from .web.findings import FILE_CHECKS, check_title, describe, record_steps, summarize
-from .web.ui import graph_outline, humanize_key, none_note, same_box, short_name, status_ui
+from .web.ui import graph_outline, humanize_key, same_box, short_name, status_ui
 
 bp = Blueprint("main", __name__)
 for helper in (check_title, describe, prompt_text, record_steps, summarize):
@@ -31,7 +31,6 @@ bp.add_app_template_global(lambda: FILE_CHECKS, "file_check_slugs")
 bp.add_app_template_filter(day, "day")
 bp.add_app_template_global(status_ui, "status_ui")
 bp.add_app_template_global(short_name, "short_name")
-bp.add_app_template_global(none_note, "none_note")
 bp.add_app_template_global(graph_outline, "graph_outline")
 bp.add_app_template_global(same_box, "same_box")
 bp.add_app_template_filter(humanize_key, "humanize_key")

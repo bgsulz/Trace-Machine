@@ -51,24 +51,6 @@ _SHORT_NAMES: dict[str, str] = {
     "contained": "Contained regions",
 }
 
-
-# Shown when a check finds nothing, so absence isn't mistaken for a clean result.
-_NONE_NOTES: dict[str, str] = {
-    "c2pa": (
-        "Screenshots, re-encoding, and most social platforms strip C2PA data, "
-        "so a missing manifest says nothing about where an image came from."
-    ),
-    "exif": (
-        "Metadata is easy to remove or rewrite. Finding no AI metadata doesn't "
-        "mean no AI was involved."
-    ),
-    "invisible": (
-        "Local decoders only recognize a few open watermark schemes. A miss "
-        "doesn't mean the image is clean."
-    ),
-}
-
-
 _SCALARS = (str, int, float, bool)
 
 
@@ -146,10 +128,6 @@ def same_box(a: Any, b: Any, tolerance: float = 0.01) -> bool:
 def humanize_key(key: Any) -> str:
     text = str(key).replace("_", " ").strip()
     return text[:1].upper() + text[1:] if text else text
-
-
-def none_note(slug: str | None) -> str:
-    return _NONE_NOTES.get(slug or "", "")
 
 
 def status_ui(status: Any, slug: str | None = None) -> dict[str, str]:

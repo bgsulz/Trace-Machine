@@ -124,6 +124,10 @@ def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:
         parts.append("bottom text banner")
     method = "Detected: " + " and ".join(parts)
 
+    # Cutting a bar off a page that is mostly empty still leaves the page.
+    if _is_page(rgb[round(top_frac * H):round(bottom_frac * H)]):
+        return OverlayCropResult(has_overlay=False, confidence=0.0, crop_box=None, method="")
+
     left, width = _trim_sides(rgb[round(top_frac * H):round(bottom_frac * H)])
     return OverlayCropResult(
         has_overlay=True,
@@ -166,6 +170,16 @@ def _trim_sides(rgb: np.ndarray) -> tuple[float, float]:
     return float(used[0] / rgb.shape[1]), float((used[-1] + 1 - used[0]) / rgb.shape[1])
 
 
+def _is_page(rgb: np.ndarray) -> bool:
+    """Whether what remains is an empty page with something small on it."""
+    edge = np.concatenate([rgb[-3:].reshape(-1, 3), rgb[:, -3:].reshape(-1, 3)])
+    page = np.median(edge, axis=0)
+    step = max(1, max(rgb.shape[:2]) // 500)
+    pixels = rgb[::step, ::step].astype(np.int16)
+    empty = np.abs(pixels - page).max(axis=2) <= _PAGE_TOLERANCE
+    return bool(0.75 <= empty.mean() < 0.995)
+
+
 def _dense_span(density: np.ndarray) -> tuple[int, int]:
     """Trim sparse ends, by at most an eighth of the length at each end."""
     reach = len(density) // 8 + 1
@@ -180,8 +194,8 @@ def _find_picture_on_page(rgb: np.ndarray) -> tuple[float, float, float, float] 
     small = cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA).astype(np.int16)
     height, width = small.shape[:2]
 
-    # The page touches the top and bottom of a screenshot.
-    border = np.concatenate([small[:4].reshape(-1, 3), small[-4:].reshape(-1, 3)])
+    # The page reaches the edges of a screenshot.
+    border = np.concatenate([part.reshape(-1, 3) for part in (small[:4], small[-4:], small[:, :4], small[:, -4:])])
     tones = border // 8
     colors, counts = np.unique(tones, axis=0, return_counts=True)
     page = np.median(border[(tones == colors[counts.argmax()]).all(axis=1)], axis=0)
@@ -195,9 +209,16 @@ def _find_picture_on_page(rgb: np.ndarray) -> tuple[float, float, float, float] 
     solid = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((close, close), np.uint8))
     solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((thick, thick), np.uint8))
     count, _, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=4)
-    if count < 2:
-        return None
-    left, top, w, h, area = stats[1 + stats[1:, cv2.CC_STAT_AREA].argmax()]
+    # A status bar or a button can be a large block too, so try a few.
+    largest = 1 + np.argsort(-stats[1:count, cv2.CC_STAT_AREA])[:3]
+    boxes = (_picture_box(small, mask, solid, away, stats[index]) for index in largest)
+    return next((box for box in boxes if box), None)
+
+
+def _picture_box(small, mask, solid, away, stat) -> tuple[float, float, float, float] | None:
+    """The normalized box of one block, if it is a picture."""
+    height, width = mask.shape
+    left, top, w, h, _ = stat
     # Text close to the picture can stretch the box. Move each side in to the
     # first row or column that is mostly picture.
     filled = mask[top:top + h, left:left + w]
@@ -207,7 +228,7 @@ def _find_picture_on_page(rgb: np.ndarray) -> tuple[float, float, float, float] 
     left, w = left + columns[0], columns[1] - columns[0]
     area = int(solid[top:top + h, left:left + w].sum())
     share = w * h / (width * height)
-    if not 0.12 <= share <= 0.92 or w < width * 0.35 or h < height * 0.12 or area < w * h * 0.75:
+    if not 0.05 <= share <= 0.92 or w < width * 0.35 or h < height * 0.1 or area < w * h * 0.75:
         return None
 
     # Everything around the picture is page, apart from text and icons.

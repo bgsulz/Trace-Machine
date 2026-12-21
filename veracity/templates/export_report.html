@@ -1,8 +1,8 @@
-{% macro findings(title, slugs) %}
+{% macro findings(title, slugs, skip=()) %}
 <section>
   <h2>{{ title }}</h2>
   <dl class="findings">
-    {% for analyzer in report.analyzers if analyzer.slug in slugs %}
+    {% for analyzer in report.analyzers if analyzer.slug in slugs and analyzer.slug not in skip %}
     {% set finding = describe(analyzer) %}
     <div data-state="{{ finding.state }}"><dt>{{ finding.title }}</dt><dd>{{ finding.message }}{% if finding.explanation %} <span>{{ finding.explanation }}</span>{% endif %}</dd></div>
     {% endfor %}
@@ -82,7 +82,11 @@
       {% endif %}
 
       {{ findings("What this file says", file_check_slugs()) }}
-      {{ findings("What others say", ["synthid", "human"]) }}
+      {# Nobody asked and nobody voted is not worth a line on paper. #}
+      {% set silent = [] %}
+      {% for analyzer in report.analyzers if (analyzer.slug == "synthid" and analyzer.status in ("MANUAL", "NOT_RUN") and not analyzer.data.automated)
+          or (analyzer.slug == "human" and not (analyzer.data.totals or {}).total_votes) %}{% set _ = silent.append(analyzer.slug) %}{% endfor %}
+      {% if silent|length < 2 %}{{ findings("What others say", ["synthid", "human"], silent) }}{% endif %}
       {% if analysis.crop_box %}<p class="note">This report covers a crop. The original file may say more.</p>{% endif %}
       <p class="note">These checks report what is in the file and what others said about it. They can't tell you whether the scene in the picture is real.</p>
       <p class="note">Checked with Trace Machine. Report: {{ url_for('main.view_analysis', analysis_id=analysis.id, _external=True) }}</p>

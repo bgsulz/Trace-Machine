@@ -273,72 +273,12 @@
   }
   .check:target { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-  .check__head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "title status chevron"
-      "summary summary summary";
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    list-style: none;
-    border-radius: var(--radius);
-  }
-  .check__head::-webkit-details-marker { display: none; }
-  .check__head:hover .check__name { color: var(--accent-strong); }
-  @media (min-width: 40rem) {
-    .check__head {
-      grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto auto;
-      grid-template-areas: "title summary status chevron";
-    }
-  }
-  .check__title {
-    grid-area: title;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-  .check__name {
-    font-weight: 600;
-    font-size: var(--text-md);
-  }
-  .check__info {
-    display: inline-flex;
-    color: var(--text-3);
-    font-size: var(--text-sm);
-  }
-  .check__info:hover { color: var(--accent); }
-  .check__summary {
-    grid-area: summary;
-    color: var(--text-2);
-    font-size: var(--text-sm);
-    min-width: 0;
-  }
-  .check:not([open]) .check__summary {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .check__status { grid-area: status; }
   .check__chevron {
     grid-area: chevron;
     color: var(--text-3);
   }
-  .check[open] > .check__head .check__chevron { transform: rotate(180deg); }
   .check[data-state="loading"] .check__chevron { visibility: hidden; }
 
-  .check__body {
-    border-top: var(--hairline);
-    padding: var(--space-4);
-    font-size: var(--text-md);
-  }
-  .check__body > * + * { margin-top: var(--space-4); }
-  .check__note {
-    color: var(--text-2);
-    font-size: var(--text-sm);
-  }
 
   /* Generic disclosures inside checks ------------------------------------ */
   .disclosure {
@@ -803,7 +743,7 @@
   .batch-card__body { display: grid; gap: .3rem; min-width: 0; overflow-wrap: anywhere; }
   .batch-card__body h3 { font-size: 1.08rem; font-weight: 650; line-height: 1.3; }
   .batch-card__body p { color: var(--text-2); font-size: .94rem; max-width: 70ch; }
-  .batch-checks { list-style: none; margin-top: .4rem; font-size: var(--text-sm); }
+  .batch-checks { list-style: none; padding: 0; margin-top: .4rem; font-size: var(--text-sm); }
   .batch-checks li { margin: 0; padding-block: .35rem; border-top: var(--hairline); }
   .batch-checks strong { font-weight: 600; margin-right: .3rem; }
   .batch-checks .faint { margin-left: .3rem; }

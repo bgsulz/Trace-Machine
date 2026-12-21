@@ -207,7 +207,7 @@ def _describe_synthid(row, data, title):
     if data.get("contested"):
         return Finding(title, "People reported conflicting answers.", state="related", label="Conflicting")
     if status == "CHECKED" and not automated:
-        return Finding(title, "People asked, and reported that nothing was found.",
+        return Finding(title, row.get("summary") or "People asked, and nothing was found.",
                        state="related", label="Nothing found")
     ui = status_ui(status, "synthid")
     return Finding(title, row.get("summary", ""), state=ui["state"], label=ui["label"])

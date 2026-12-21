@@ -178,7 +178,7 @@
 /* Findings */
 .report, .report > * { min-width: 0; overflow-wrap: anywhere; }
 .report-heading { margin-bottom: 1.6rem; }
-.report-heading h1 { font-weight: 680; font-size: 1.7rem; line-height: 1.18; outline: 0; text-wrap: balance; }
+.report-heading h1 { font-weight: 680; font-size: 1.7rem; line-height: 1.18; outline: 0; text-wrap: pretty; }
 .answer { display: grid; gap: .8rem; margin-top: .7rem; font-size: 1.05rem; line-height: 1.5; }
 .answer > p { max-width: 62ch; }
 .prompt { background: var(--surface); border: var(--hairline); border-radius: var(--radius); padding: .85rem 1rem; }
@@ -186,7 +186,7 @@
 .prompt blockquote { margin-top: .3rem; max-height: 9rem; overflow: auto; }
 .report .answer h2 { margin: .5rem 0 -.2rem; }
 .next-steps { list-style: none; padding: 0; border-block: var(--hairline); }
-.next-steps li { margin: 0; padding-block: .75rem; display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); align-items: center; gap: .4rem 1rem; font-size: .94rem; color: var(--text-2); }
+.next-steps li { margin: 0; padding-block: .75rem; display: grid; grid-template-columns: 17.75rem minmax(0, 1fr); align-items: center; gap: .4rem 1rem; font-size: .94rem; color: var(--text-2); }
 .next-steps li + li { border-top: var(--hairline); }
 .next-steps li > :first-child { justify-self: start; }
 .next-steps .cluster { gap: .5rem; flex-wrap: nowrap; }
@@ -196,6 +196,7 @@
 .report .section-head h2 { margin: 0; }
 .section-head .switch { min-height: 2rem; font-size: var(--text-sm); }
 #check-progress {
+  margin-top: .7rem;
   margin-bottom: 1.2rem;
   padding: .75rem 1rem;
   font-size: var(--text-sm);
@@ -291,9 +292,6 @@
 .report h2 { margin-bottom: .55rem; }
 #other-sources { margin-top: 1.65rem; }
 #matches .checks:empty { display: none; }
-#matches .check__head { grid-template-columns: 1fr auto auto; grid-template-areas: "title status chevron" "summary summary summary"; }
-#matches .check__summary { white-space: normal; }
-#matches .check__body { overflow: auto; }
 .overview { margin-top: 1.4rem; font-size: var(--text-sm); }
 .overview .signals { margin-top: .4rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
 
@@ -404,7 +402,6 @@
 .batch-quiet { margin-top: 1.4rem; border-top: var(--hairline); }
 .batch-quiet > summary { cursor: pointer; padding-block: .9rem; font-weight: 650; }
 .batch-quiet > summary:hover { color: var(--accent); }
-.batch-saved-note { color: var(--text-2); }
 .dialog__head h2 { font: 700 1.4rem/1 var(--font-ui); color: var(--text); }
 @media (max-width: 42rem) {
   .page-head { padding-bottom: 1rem; margin-bottom: 1rem; }
