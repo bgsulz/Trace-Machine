@@ -1,3 +1,4 @@
+import { labelAskButtons } from "./ask.js";
 import { send, take } from "./handoff.js";
 import { asLink, imageInput } from "./image_input.js";
 import { isPrivate, ONE_AT_A_TIME, remember, showOverlay } from "./privacy.js";
@@ -283,6 +284,7 @@ async function run(data, view, link = "") {
         finishChecks(event.file_checks);
         insert("report-actions", event.actions);
         insert("overview", event.overview || "");
+        labelAskButtons();
         view.id = event.id;
         view.link = event.link;
         views.push(view);
@@ -413,6 +415,9 @@ document.addEventListener("click", event => {
   };
   dialog.showModal();
 });
+
+document.addEventListener("htmx:afterSettle", () => labelAskButtons());
+labelAskButtons();
 
 if (workspace.dataset.id) {
   const id = workspace.dataset.id;

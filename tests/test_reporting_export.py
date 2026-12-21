@@ -77,6 +77,8 @@ def test_export_json_has_expected_shape_and_types(client, app):
     assert isinstance(payload.get("generated_at"), str)
     assert "app_version" in payload
 
+    assert payload["summary"]["headline"] and payload["summary"]["detail"]
+
     analysis = payload.get("analysis")
     assert isinstance(analysis, dict)
     assert analysis.get("id") == analysis_id
@@ -127,9 +129,9 @@ def test_export_html_renders_printable_report(client, app):
     resp = client.get(f"/analysis/{analysis_id}/export.html")
     assert resp.status_code == 200
     body = resp.data.decode("utf-8")
-    assert "Trace Machine Provenance Report" in body
-    assert "Generated at:" in body
-    assert "Analyzers" in body
+    assert "What this file says" in body and "Checked with Trace Machine" in body
+    # The answer and the picture come before any technical detail.
+    assert body.index("/preview") < body.index("<h1>") < body.index("Technical details")
     assert "summary for c2pa" in body
 
 

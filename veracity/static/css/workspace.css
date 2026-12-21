@@ -225,8 +225,8 @@
 @container (max-width: 39rem) {
   .portal {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "logo text" "actions actions";
   }
+  .portal > .btn { grid-column: 2; justify-self: start; }
 }
 @container (max-width: 29rem) {
   .result-body .vote__options { grid-template-columns: minmax(0, 1fr); }

@@ -105,19 +105,18 @@ def run_synthid(context: AnalysisContext) -> dict[str, object]:
     elif contested:
         display_state = "contested"
         status = "REPORTED"
-        summary = "Conflicting provider-positive portal reports."
+        summary = "People reported different answers."
         caveat = (
-            "A single image should not be positive for more than one provider "
-            "portal. Treat this as conflicting community evidence."
+            "Checkers shouldn't name more than one maker for the same image, so at "
+            "least one answer is probably a mistake."
         )
     elif not positive_results:
         display_state = "checked"
         status = "CHECKED"
         total_reporters = _total_reports(totals)
         summary = (
-            f"Checked by {total_reporters} "
-            f"user{'s' if total_reporters != 1 else ''}, "
-            "with no portal-positive reports on this version."
+            f"{total_reporters} {'people' if total_reporters != 1 else 'person'} "
+            "asked and reported that nothing was found."
         )
         caveat = None
     else:
@@ -130,12 +129,12 @@ def run_synthid(context: AnalysisContext) -> dict[str, object]:
         only_similar = this_image[result] == 0 and total > 0
         source = " on a similar image" if only_similar else ""
         summary = (
-            f"{total} user{'s' if total != 1 else ''} "
-            f"reported a portal naming {label} as the maker{source}."
+            f"{total} {'people' if total != 1 else 'person'} "
+            f"reported that a checker named {label} as the maker{source}."
         )
         caveat = None if status == "DETECTED" else (
-            "Verify this yourself; portal checks are provider-specific and can "
-            "vary across different copies of an image."
+            "People typed this in, so ask the checker yourself to be sure. "
+            "Copies of an image can get different answers."
         )
 
     # A positive automated check on this exact image decides the status. One
@@ -149,16 +148,16 @@ def run_synthid(context: AnalysisContext) -> dict[str, object]:
         )
         if own_automated:
             status, display_state, contested, caveat = "DETECTED", "detected", False, None
-            summary = f"OpenAI's API detected {found} on this image."
+            summary = f"OpenAI's automatic checker found {found} in this image."
         elif status not in ("DETECTED",):
             status, display_state = "REPORTED", "reported"
-            summary = f"OpenAI's API detected {found} on a near-identical copy."
+            summary = f"OpenAI's automatic checker found {found} in a near-identical copy."
             caveat = (
                 "A near-identical copy tested positive. That copy may be an edited "
                 "variant, so check this image itself."
             )
     elif own_automated and status in ("MANUAL", "CHECKED"):
-        summary = "OpenAI's API found no OpenAI signals. Google and Meta still need a manual check."
+        summary = "OpenAI's automatic checker didn't recognize this image. You can still ask Google and Meta."
 
     return {
         "status": status,

@@ -1,14 +1,13 @@
-"""Auto-crop detection for social media overlays.
+"""Find the picture inside a screenshot or a captioned image.
 
-Uses Sobel Y-gradient row scanning to detect text banners at image edges.
-A text banner is identified when the bottom (or top) portion of an image
-contains a row with an average absolute Y-gradient significantly higher
-than the image's interior AND that high-gradient zone spans at least
-80% of the image width.
+Two detectors work together:
 
-The crop line is taken as the *topmost* qualifying row in the bottom zone
-(or *bottommost* qualifying row in the top zone), which corresponds to the
-boundary between image content and the overlay banner.
+* A picture on a flat page: the page color is read from the image border.
+  Whatever is left after removing the page and thin things such as text must be
+  one large rectangle with sharp, straight sides.
+* A caption bar at the top or bottom: a row whose brightness changes sharply
+  across at least 80% of the width marks its edge. The bar itself must be flat,
+  apart from its text, or ordinary horizons and tabletops would qualify.
 """
 from __future__ import annotations
 
@@ -30,8 +29,19 @@ _MIN_BANNER_ROWS = 8
 _THRESHOLD_STD_FACTOR = 2.5
 # Absolute floor for the spike threshold (gradient units).
 _THRESHOLD_FLOOR = 5.0
+# A caption bar is a flat color plus text, so two tones cover most of it.
+_FLAT_TONE_RANGE = 6
+_MIN_FLAT_COVERAGE = 0.72
+# Longest side used when looking for a picture on a page.
+_PAGE_SIZE = 720
+# How far a pixel must be from the page color to belong to something else.
+_PAGE_TOLERANCE = 14
 # Minimum confidence value required to expose the button to the user.
 CONFIDENCE_THRESHOLD = 0.50
+
+
+SCREENSHOT_REASON = "This looks like a screenshot with a picture in it."
+CAPTION_REASON = "This may have text added above or below it."
 
 
 @dataclass
@@ -51,14 +61,19 @@ def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:
     overlay was found and, if so, the normalized crop box that removes it.
     """
     try:
-        gray = _load_gray(image_bytes)
+        with Image.open(BytesIO(image_bytes)) as img:
+            rgb = np.array(ImageOps.exif_transpose(img).convert("RGB"))
     except Exception:
         return OverlayCropResult(has_overlay=False, confidence=0.0, crop_box=None, method="")
 
-    H, W = gray.shape
+    H, W = rgb.shape[:2]
     if H < 40 or W < 40:
         return OverlayCropResult(has_overlay=False, confidence=0.0, crop_box=None, method="")
 
+    if picture := _find_picture_on_page(rgb):
+        return OverlayCropResult(True, 1.0, picture, "Detected: picture on a flat background", SCREENSHOT_REASON)
+
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     abs_sobel = _abs_sobel_y(gray)
     row_means = abs_sobel.mean(axis=1)  # shape: (H,)
 
@@ -73,8 +88,18 @@ def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:
     std = float(interior.std())
     threshold = max(_THRESHOLD_FLOOR, baseline + _THRESHOLD_STD_FACTOR * std)
 
+    # A caption bar, but not a horizon, a tabletop or an empty border.
+    def bar(found, from_bottom):
+        if found is None:
+            return None
+        row = round(found[0] * H)
+        region = gray[row:] if from_bottom else gray[:row]
+        return found if _is_flat(region) and _has_text(region) else None
+
     bottom = _scan_banner(row_means, abs_sobel, H, W, threshold, from_bottom=True)
     top = _scan_banner(row_means, abs_sobel, H, W, threshold, from_bottom=False)
+
+    bottom, top = bar(bottom, True), bar(top, False)
 
     if bottom is None and top is None:
         return OverlayCropResult(has_overlay=False, confidence=0.0, crop_box=None, method="")
@@ -99,11 +124,13 @@ def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:
         parts.append("bottom text banner")
     method = "Detected: " + " and ".join(parts)
 
+    left, width = _trim_sides(rgb[round(top_frac * H):round(bottom_frac * H)])
     return OverlayCropResult(
         has_overlay=True,
         confidence=confidence,
-        crop_box=(0.0, top_frac, 1.0, h),
+        crop_box=(left, top_frac, width, h),
         method=method,
+        reason=CAPTION_REASON,
     )
 
 
@@ -111,11 +138,104 @@ def detect_overlay_crop(image_bytes: bytes) -> OverlayCropResult:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _load_gray(image_bytes: bytes) -> np.ndarray:
-    with Image.open(BytesIO(image_bytes)) as img:
-        img = ImageOps.exif_transpose(img)
-        img = img.convert("L")
-        return np.array(img, dtype=np.uint8)
+def _is_flat(region: np.ndarray) -> bool:
+    """Whether a background tone and a text tone cover most of a region."""
+    counts = np.bincount(region.ravel(), minlength=256).astype(np.float64)
+    covered = 0.0
+    for _ in range(2):
+        tone = int(counts.argmax())
+        near = slice(max(0, tone - _FLAT_TONE_RANGE), tone + _FLAT_TONE_RANGE + 1)
+        covered += counts[near].sum()
+        counts[near] = 0
+    return covered / region.size >= _MIN_FLAT_COVERAGE
+
+
+def _has_text(region: np.ndarray) -> bool:
+    """Whether sharp marks are spread along a bar, as letters are."""
+    marks = np.abs(np.diff(region.astype(np.int16), axis=1)) > 45
+    return sum(part.any() for part in np.array_split(marks, 24, axis=1)) >= 5
+
+
+def _trim_sides(rgb: np.ndarray) -> tuple[float, float]:
+    """Drop empty columns beside a picture. Returns its left edge and width."""
+    page = np.median(np.concatenate([rgb[:, :3].reshape(-1, 3), rgb[:, -3:].reshape(-1, 3)]), axis=0)
+    used = np.flatnonzero((np.abs(rgb.astype(np.int16) - page).max(axis=2) > _PAGE_TOLERANCE).mean(axis=0) > 0.02)
+    # Wide gaps are more likely part of the picture.
+    if not used.size or max(used[0], rgb.shape[1] - 1 - used[-1]) > rgb.shape[1] * 0.12:
+        return 0.0, 1.0
+    return float(used[0] / rgb.shape[1]), float((used[-1] + 1 - used[0]) / rgb.shape[1])
+
+
+def _dense_span(density: np.ndarray) -> tuple[int, int]:
+    """Trim sparse ends, by at most an eighth of the length at each end."""
+    reach = len(density) // 8 + 1
+    start = next((i for i in range(reach) if density[i] >= 0.7), 0)
+    end = next((i for i in range(reach) if density[-1 - i] >= 0.7), 0)
+    return start, len(density) - end
+
+
+def _find_picture_on_page(rgb: np.ndarray) -> tuple[float, float, float, float] | None:
+    """Find one large, sharp-edged picture on a flat page. Returns its box."""
+    scale = min(1.0, _PAGE_SIZE / max(rgb.shape[:2]))
+    small = cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA).astype(np.int16)
+    height, width = small.shape[:2]
+
+    # The page touches the top and bottom of a screenshot.
+    border = np.concatenate([small[:4].reshape(-1, 3), small[-4:].reshape(-1, 3)])
+    tones = border // 8
+    colors, counts = np.unique(tones, axis=0, return_counts=True)
+    page = np.median(border[(tones == colors[counts.argmax()]).all(axis=1)], axis=0)
+    away = np.abs(small - page).max(axis=2)
+    mask = (away > _PAGE_TOLERANCE).astype(np.uint8)
+
+    # Closing fills small page-colored spots in the picture. Opening then drops
+    # text, icons and rules, which are thin.
+    close = max(3, round(min(height, width) * 0.012)) | 1
+    thick = max(9, round(min(height, width) * 0.09)) | 1
+    solid = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((close, close), np.uint8))
+    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((thick, thick), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=4)
+    if count < 2:
+        return None
+    left, top, w, h, area = stats[1 + stats[1:, cv2.CC_STAT_AREA].argmax()]
+    # Text close to the picture can stretch the box. Move each side in to the
+    # first row or column that is mostly picture.
+    filled = mask[top:top + h, left:left + w]
+    rows = _dense_span(filled.mean(axis=1))
+    columns = _dense_span(filled[rows[0]:rows[1]].mean(axis=0))
+    top, h = top + rows[0], rows[1] - rows[0]
+    left, w = left + columns[0], columns[1] - columns[0]
+    area = int(solid[top:top + h, left:left + w].sum())
+    share = w * h / (width * height)
+    if not 0.12 <= share <= 0.92 or w < width * 0.35 or h < height * 0.12 or area < w * h * 0.75:
+        return None
+
+    # Everything around the picture is page, apart from text and icons.
+    outside = np.ones((height, width), bool)
+    outside[top:top + h, left:left + w] = False
+    if (mask[outside] == 0).mean() < 0.7:
+        return None
+    # A panel or a button is one color. A picture isn't.
+    inside = small[top:top + h, left:left + w]
+    if _is_flat(inside.mean(axis=2).astype(np.uint8)):
+        return None
+    # The sides that sit on the page must be sharp and straight.
+    right, bottom = left + w, top + h
+    sides = []
+    if top > 3:
+        sides.append((away[top + 2, left:right], away[top - 3, left:right]))
+    if height - bottom > 3:
+        sides.append((away[bottom - 3, left:right], away[bottom + 2, left:right]))
+    if left > 3:
+        sides.append((away[top:bottom, left + 2], away[top:bottom, left - 3]))
+    if width - right > 3:
+        sides.append((away[top:bottom, right - 3], away[top:bottom, right + 2]))
+    for near, far in sides:
+        if (near > _PAGE_TOLERANCE).mean() < 0.6 or (far <= _PAGE_TOLERANCE).mean() < 0.92:
+            return None
+    if not sides:
+        return None
+    return (float(left / width), float(top / height), float(w / width), float(h / height))
 
 
 def _abs_sobel_y(gray: np.ndarray) -> np.ndarray:

@@ -16,62 +16,67 @@ SYNTHID_CHOICES = {GOOGLE_POSITIVE, OPENAI_POSITIVE, META_POSITIVE, NEGATIVE}
 PORTAL_RESULTS = {
     GOOGLE_POSITIVE: {
         "provider": "google",
-        "label": "Google Positive",
+        "label": "Made with Google AI",
         "short_label": "Google",
     },
     OPENAI_POSITIVE: {
         "provider": "openai",
-        "label": "OpenAI Positive",
+        "label": "Made with OpenAI",
         "short_label": "OpenAI",
     },
     META_POSITIVE: {
         "provider": "meta",
-        "label": "Meta Positive",
+        "label": "Made with Meta AI",
         "short_label": "Meta",
     },
     NEGATIVE: {
         "provider": "portal",
-        "label": "Negative",
-        "short_label": "Negative",
+        "label": "Nothing found",
+        "short_label": "Nothing found",
     },
 }
 
 # Public checkers ("portals") in the order people should try them, each with
-# the results it can report. Fallback portals sit behind a disclosure.
+# the makers it can name. Fallback portals sit behind a disclosure. Copying an
+# image drops its signed record, so ``needs_file`` checkers ask for the file.
 PORTALS = (
     {
         "provider": "google",
         "name": "Google SynthID Detector",
         "short_name": "SynthID Detector",
         "url": "https://synthid.com/",
-        "hint": "Names the maker of SynthID images from Google and partners like OpenAI.",
-        "access": "Sign in with a Google, Apple, or ChatGPT account.",
-        "reports": (
-            {"result": GOOGLE_POSITIVE, "label": "Says Google"},
-            {"result": OPENAI_POSITIVE, "label": "Says OpenAI"},
-        ),
+        "hint": "Recognizes images made with Google AI, and with partners like OpenAI.",
+        "access": "You need to sign in with a Google, Apple or ChatGPT account.",
+        "results": (GOOGLE_POSITIVE, OPENAI_POSITIVE),
     },
     {
         "provider": "meta",
         "name": "Meta Identify",
         "short_name": "Meta Identify",
         "url": "https://meta.ai/identification",
-        "hint": "Checks for Meta's Content Seal watermark, which the SynthID Detector can't read.",
-        "reports": ({"result": META_POSITIVE, "label": "Positive"},),
+        "hint": "Recognizes images made with Meta AI.",
+        "results": (META_POSITIVE,),
     },
     {
         "provider": "openai",
         "name": "OpenAI Verify",
         "short_name": "OpenAI Verify",
         "url": "https://openai.com/verify",
-        "hint": (
-            "Checks OpenAI images for Content Credentials and SynthID. Useful if the "
-            "SynthID Detector is rate-limited or you'd rather not sign in."
-        ),
+        "hint": "Recognizes images made with OpenAI, such as ChatGPT pictures.",
+        "needs_file": True,
         "fallback": True,
-        "reports": ({"result": OPENAI_POSITIVE, "label": "Positive"},),
+        "results": (OPENAI_POSITIVE,),
     },
 )
+
+
+def _keeps_earlier(existing: str, new: str, checker: str) -> bool:
+    """One checker finding nothing doesn't undo what another one found."""
+    if new != NEGATIVE or existing == NEGATIVE:
+        return False
+    portal = next((portal for portal in PORTALS if portal["provider"] == checker), None)
+    return portal is not None and existing not in portal["results"]
+
 
 def apply_synthid_report(
     phash: str,
@@ -79,6 +84,7 @@ def apply_synthid_report(
     voter_id: str,
     provider: str = "google",
     detector: str = "google_about_this_image",
+    checker: str = "",
 ) -> tuple[bool, str | None]:
     normalized = normalize_portal_result(result, provider=provider, detector=detector)
     if normalized is None:
@@ -102,6 +108,8 @@ def apply_synthid_report(
         )
         db.session.add(report)
         status = "recorded"
+    elif _keeps_earlier(report.result, normalized, checker):
+        return True, "kept"
     elif report.result != normalized:
         report.result = normalized
         status = "updated"

@@ -119,6 +119,7 @@ def register_community_routes(
             voter_id,
             provider=provider,
             detector=detector,
+            checker=(request.form.get("checker") or "").strip().lower(),
         )
         if not success:
             flash("Reporting is temporarily unavailable. Please try again.")
@@ -131,9 +132,11 @@ def register_community_routes(
                 mini=mini,
                 link_target="_blank" if mini else None,
             )
-            msg = "Portal report recorded." if status == "recorded" else "Portal report updated."
-            if status == "unchanged":
-                msg = "You already submitted this report."
+            msg = {
+                "recorded": "Thanks. Your answer is recorded.",
+                "updated": "Thanks. Your answer is updated.",
+                "kept": "Thanks. We kept your earlier answer, because the other checker found something.",
+            }.get(status, "You already gave this answer.")
             return _toast_response(html, msg)
 
         flash("Thanks for your report.")
@@ -184,11 +187,11 @@ def register_community_routes(
             return redirect(url_for("main.view_analysis", analysis_id=analysis_id))
         html = _refresh_analyzer_fragment(analysis_id, "synthid", mini=False, link_target=None)
         if reused:
-            message = "This image was checked recently; showing that result."
+            message = "This image was checked recently. Here is that result."
         elif result["detected"]:
-            message = "OpenAI's API found OpenAI signals in this image."
+            message = "OpenAI recognized this image."
         else:
-            message = "OpenAI's API found no OpenAI signals."
+            message = "OpenAI didn't recognize this image."
         return _toast_response(html, message)
 
     @bp.route("/webhooks/kofi", methods=["POST"])

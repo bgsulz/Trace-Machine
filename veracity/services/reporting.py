@@ -8,10 +8,12 @@ from flask import current_app
 from ..analysis_cache import load_analysis_payload, load_cached_analyzer_row
 from ..analyzers.manager import get_active_analyzers
 from ..registry import prepare_analysis_context
+from ..web.file_details import prompt_text
+from ..web.findings import summarize
 from .trace_service import build_direct_and_distant_traces
 from ..tools import generate_external_tools
 
-REPORT_VERSION = "1.1"
+REPORT_VERSION = "1.2"
 
 
 def build_report_payload(analysis_id: str) -> dict[str, Any]:
@@ -32,14 +34,24 @@ def build_report_payload(analysis_id: str) -> dict[str, Any]:
         analyzer_rows=analyzer_rows,
     )
 
+    rows = {row["slug"]: row for row in analyzer_rows}
+    summary = summarize(rows, crop=bool(metadata.get("crop_box")))
     report: dict[str, Any] = {
         "report_version": REPORT_VERSION,
         "generated_at": _iso_utc(datetime.now(timezone.utc).timestamp()),
         "app_version": current_app.config.get("APP_VERSION"),
+        "summary": {
+            "headline": summary.headline,
+            "detail": summary.detail,
+            "also": list(summary.also),
+            "prompt": prompt_text((rows.get("exif") or {}).get("data", {}).get("findings") or []) or None,
+        },
         "analysis": {
             "id": analysis_id,
             "created_at": created_at,
             "source": source,
+            "url": public_url,
+            "first_seen": metadata.get("first_seen"),
             "mime": mime_type,
             "dimensions": {
                 "width": metadata.get("image_width"),
@@ -50,6 +62,7 @@ def build_report_payload(analysis_id: str) -> dict[str, Any]:
         "hashes": {
             "phash": metadata.get("phash"),
             "whash": metadata.get("whash"),
+            "sha256": metadata.get("file_hash"),
             "registry_id": metadata.get("registry_id"),
         },
         "analyzers": analyzer_rows,

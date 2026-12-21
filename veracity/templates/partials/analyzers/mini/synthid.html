@@ -1,12 +1,11 @@
 {% set display_state = row.data.display_state or "manual" %}
-{% set totals = row.data.totals or {} %}
 {% set current_report = row.data.current_report %}
 {% set checker_rows = row.data.checker_rows or [] %}
 {% set portals = row.data.portals or [] %}
 
 <div class="mini-card-content" data-status="{{ row.status }}">
   <div class="mini-card-title">
-    Provider checks
+    Ask Google or Meta
     {% for portal in portals if not portal.fallback %}
     <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="mini-check-link">{{ portal.short_name }}</a>
     {% endfor %}
@@ -15,34 +14,34 @@
   {% set automated = row.data.automated %}
   {% if automated and automated.detected and automated.source == "this image" %}
   <div class="mini-card-status found">
-    <span class="mini-icon">&#9888;</span> Detected (automated)
+    Recognized
   </div>
-  <div class="mini-card-detail">OpenAI Verify API</div>
+  <div class="mini-card-detail">OpenAI recognized this image</div>
 
   {% elif display_state == "detected" %}
   <div class="mini-card-status found">
-    Reported by users
+    Recognized
   </div>
-  <div class="mini-card-detail">G {{ totals.google_positive|default(0) }} / O {{ totals.openai_positive|default(0) }} / M {{ totals.meta_positive|default(0) }} / N {{ totals.negative|default(0) }}</div>
+  <div class="mini-card-detail">{{ row.summary }}</div>
 
   {% elif display_state == "reported" %}
   <div class="mini-card-status similar">
-    <span class="mini-icon">&#128269;</span> Reported
+    Reported
   </div>
-  <div class="mini-card-detail">G {{ totals.google_positive|default(0) }} / O {{ totals.openai_positive|default(0) }} / M {{ totals.meta_positive|default(0) }} / N {{ totals.negative|default(0) }}</div>
+  <div class="mini-card-detail">{{ row.summary }}</div>
 
   {% elif display_state == "contested" %}
   <div class="mini-card-status similar">
-    <span class="mini-icon">&#9888;</span> Contested
+    Different answers
   </div>
-  <div class="mini-card-detail">G {{ totals.google_positive|default(0) }} / O {{ totals.openai_positive|default(0) }} / M {{ totals.meta_positive|default(0) }}</div>
+  <div class="mini-card-detail">{{ row.summary }}</div>
 
   {% elif display_state == "checked" %}
-  <div class="mini-card-status not-found">Negative</div>
-  <div class="mini-card-detail">Checked by {{ totals.negative|default(0) }}</div>
+  <div class="mini-card-status not-found">Nothing found</div>
+  <div class="mini-card-detail">{{ row.summary }}</div>
 
   {% elif display_state == "manual" %}
-  <div class="mini-card-status not-found">Not checked</div>
+  <div class="mini-card-status not-found">Not asked yet</div>
 
   {% elif row.status == "ERROR" %}
   <div class="mini-card-status error">Error</div>
@@ -52,7 +51,7 @@
   {% endif %}
 
   {% if row.data.phash %}
-  <span class="mini-card-detail">Report a checker result</span>
+  <span class="mini-card-detail">What did it say?</span>
   <div class="mini-vote-buttons provider-buttons">
     {% for checker in checker_rows %}
     <form action="{{ url_for('main.synthid_report') }}" method="post"
@@ -66,9 +65,9 @@
       <button
         type="submit"
         class="mini-vote-btn portal-mini-vote portal-mini-vote--{{ checker.provider }}{% if current_report == checker.result %} active{% endif %}"
-        aria-label="Report {{ checker.label }}"
+        aria-label="A checker said: {{ checker.label }}"
         title="{{ checker.label }}"
-      >{{ "No match" if checker.result == "negative" else checker.short_label }}</button>
+      >{{ checker.short_label }}</button>
     </form>
     {% endfor %}
   </div>

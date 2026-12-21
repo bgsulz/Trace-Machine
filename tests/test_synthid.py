@@ -80,7 +80,7 @@ def test_checked_state_only_negative():
     assert result["status"] == "CHECKED"
     assert result["data"]["display_state"] == "checked"
     assert result["data"]["totals"]["negative"] == 3
-    assert "3 users" in result["summary"]
+    assert "3 people" in result["summary"]
 
 
 def test_reported_state_low_confidence_google_positive():
@@ -398,18 +398,34 @@ def test_synthid_fragment_includes_checker_actions(client):
     html = fragment.data.decode()
     assert "https://synthid.com/" in html
     assert "Gemini" not in html
-    assert 'aria-label="Report Google SynthID Detector: Says Google (0 reports so far)"' in html
-    assert 'aria-label="Report Google SynthID Detector: Says OpenAI (0 reports so far)"' in html
-    assert 'aria-label="Report Meta Identify: Positive (0 reports so far)"' in html
-    assert 'aria-label="Report Negative"' in html
+    # Each checker offers only the makers it can name, and finding nothing.
+    assert 'aria-label="Google SynthID Detector said: Made with Google AI"' in html
+    assert 'aria-label="Google SynthID Detector said: Made with OpenAI"' in html
+    assert 'aria-label="Meta Identify said: Made with Meta AI"' in html
+    assert 'aria-label="Meta Identify said: Made with Google AI"' not in html
+    assert html.count("said: Nothing found") == 3
     assert 'aria-label="Open Meta Identify"' in html
-    # Without an automated check, the SynthID Detector is step 1.
-    assert '<span class="portal__step mono">1</span> Google SynthID Detector' in html
-    assert '<span class="portal__step mono">2</span> Meta Identify' in html
     # SynthID Detector comes first; OpenAI Verify is a fallback behind a disclosure.
     assert html.index("Google SynthID Detector") < html.index("Meta Identify")
-    assert html.index("Can't use the SynthID Detector?") < html.index("OpenAI Verify")
-    assert 'aria-label="Report OpenAI Verify: Positive"' in html
+    assert html.index("Don't want to sign in to Google?") < html.index("OpenAI Verify")
+    # Copying drops the signed record OpenAI Verify reads, so it needs the file.
+    assert html.count("data-copy-image=") == 2
+
+
+def test_nothing_found_does_not_undo_another_checkers_answer(client):
+    analysis_id, _ = _upload_and_get_ids(client)
+
+    def answer(report, checker):
+        response = client.post("/synthid-report", headers={"HX-Request": "true"},
+                               data={"report": report, "checker": checker, "analysis_id": analysis_id})
+        return json.loads(response.headers["HX-Trigger"])["showToast"], response.get_data(as_text=True)
+
+    answer("google_positive", "google")
+    toast, html = answer("negative", "meta")
+    assert "kept your earlier answer" in toast
+    assert "1 said Made with Google AI" in html
+    toast, html = answer("negative", "google")
+    assert "updated" in toast and "1 said Nothing found" in html
 
 
 def test_htmx_synthid_report_mini_returns_mini_fragment(client):

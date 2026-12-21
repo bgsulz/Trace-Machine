@@ -2,7 +2,9 @@
 import io
 import json
 import re
+from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
@@ -266,3 +268,43 @@ def test_same_box_tolerance():
     assert same_box([0, 0.2216, 1, 0.4783], (0.0, 0.221667, 1.0, 0.478333))
     assert not same_box([0, 0.2, 1, 0.5], [0, 0.3, 1, 0.5])
     assert not same_box(None, [0, 0, 1, 1])
+
+
+# ===========================================================================
+# Real pictures: find one inside a screenshot, leave ordinary ones alone
+# ===========================================================================
+
+SAMPLES = Path(__file__).parents[1] / "veracity/static/info_images"
+
+
+def test_ordinary_picture_with_a_straight_edge_is_left_alone():
+    # A tabletop runs across the whole width of this one.
+    result = detect_overlay_crop((SAMPLES / "bottle.png").read_bytes())
+    assert not result.has_overlay
+
+
+@pytest.mark.parametrize("page", [(255, 255, 255), (21, 32, 43)])
+def test_finds_the_picture_inside_a_screenshot(page):
+    picture = Image.open(SAMPLES / "bottle.png").convert("RGB").resize((560, 420))
+    screen = Image.new("RGB", (640, 900), page)
+    draw = ImageDraw.Draw(screen)
+    ink = tuple(255 - tone for tone in page)
+    for y in (40, 75, 110, 700, 740, 780):
+        for x in range(40, 520, 14):
+            draw.rectangle([x, y, x + 7, y + 16], fill=ink)
+    screen.paste(picture, (40, 160))
+    data = io.BytesIO()
+    screen.save(data, "JPEG", quality=85)
+    result = detect_overlay_crop(data.getvalue())
+    assert result.crop_box == pytest.approx((40 / 640, 160 / 900, 560 / 640, 420 / 900), abs=0.012)
+    assert "screenshot" in result.reason
+
+
+def test_plain_border_is_not_a_caption():
+    framed = Image.new("RGB", (400, 400), "white")
+    rng = np.random.default_rng(1)
+    noise = cv2.GaussianBlur(rng.integers(0, 256, (360, 400, 3), dtype=np.uint8), (0, 0), 6)
+    framed.paste(Image.fromarray(noise), (0, 0))
+    data = io.BytesIO()
+    framed.save(data, "PNG")
+    assert "banner" not in detect_overlay_crop(data.getvalue()).method
