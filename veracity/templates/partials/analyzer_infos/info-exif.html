@@ -1,32 +1,5 @@
 <p>
-  Image files carry metadata: EXIF camera fields, XMP and IPTC tags, and PNG text
-  chunks. Some AI tools write their prompt, settings, or an "AI-generated" label
-  there. Today that's mostly local and open-source tools like ComfyUI, plus
-  AI-label standards such as IPTC's digital source type and China's TC260.
-  Mainstream generators now rely on C2PA and invisible watermarks instead.
+  The parser scans EXIF, XMP, <a href="https://iptc.org/standards/photo-metadata/" target="_blank" rel="noopener noreferrer">IPTC</a>
+  and PNG text chunks for camera and software tags, ComfyUI workflows, AUTOMATIC1111 parameters,
+  digital source types and TC260 labels. These fields are editable.
 </p>
-<div class="flash-warning">
-  <strong>Important limitation:</strong> Metadata is trivial to add, edit, or
-  strip, so it's a clue, not proof, and missing metadata proves nothing.
-</div>
-<section>
-  <h3>Demo image: ComfyUI</h3>
-  <p>ComfyUI saves its whole node graph, including the prompt, into the PNG.</p>
-  <figure>
-    <img
-      loading="lazy" src="{{ url_for('static', filename='info_images/bottle.png') }}"
-      alt="Bottle demo image with an embedded ComfyUI workflow"
-      class="demo-image"
-    />
-  </figure>
-  <form action="{{ url_for('main.analyze') }}" method="get" data-analyzing>
-    <input type="hidden" name="url" value="{{ url_for('static', filename='info_images/bottle.png', _external=True) }}" />
-    <button type="submit" class="btn btn--sm">Analyze this image</button>
-  </form>
-</section>
-<p><strong>Learn more:</strong></p>
-<ul>
-  <li>
-    <a href="https://iptc.org/standards/photo-metadata/" target="_blank" rel="noopener noreferrer">IPTC Photo Metadata</a>
-  </li>
-</ul>

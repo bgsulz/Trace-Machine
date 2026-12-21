@@ -93,8 +93,7 @@
 /* Image and tools */
 .workspace-bar { display: flex; gap: .85rem; align-items: center; margin-bottom: 1.3rem; flex-wrap: wrap; }
 #report-actions { margin-left: auto; }
-#check-progress, #private-label { font-size: var(--text-sm); color: var(--text-2); }
-#private-label { font-weight: 600; }
+#private-label { font-size: var(--text-sm); color: var(--text-2); font-weight: 600; }
 .report-layout { gap: clamp(1.5rem, 3.6vw, 3.3rem); align-items: start; }
 .report-media { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 58rem) {
@@ -137,6 +136,8 @@
 .report-head { margin: .1rem 0 1.3rem; }
 .report-head h1 { font-weight: 680; font-size: 1.7rem; letter-spacing: -.035em; outline: 0; }
 .report-head .switch { min-height: 2rem; }
+#check-progress { margin-bottom: 1.2rem; color: var(--text-2); }
+#check-count { display: block; width: 100%; height: .6rem; margin-top: .4rem; accent-color: var(--accent); }
 #file-checks { display: flex; flex-direction: column; }
 .result-row { border-top: var(--hairline); min-width: 0; }
 .result-row[data-state="found"] { order: -1; }

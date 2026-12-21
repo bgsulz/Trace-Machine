@@ -41,7 +41,8 @@ def register_analysis_routes(
         if name not in {"bottle", "infrared_tree"}:
             abort(404)
         path = Path(current_app.static_folder, "info_images", name + ".png")
-        return send_file(BytesIO(thumbnail_jpeg(path.read_bytes())), mimetype="image/jpeg",
+        size = 384 if request.args.get("size") == "guide" else 112
+        return send_file(BytesIO(thumbnail_jpeg(path.read_bytes(), size)), mimetype="image/jpeg",
                          max_age=86400)
 
     @bp.post("/check")

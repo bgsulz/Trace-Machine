@@ -4,7 +4,10 @@ const $ = id => document.getElementById(id);
 const workspace = $("workspace");
 const image = $("result-image");
 const form = $("analyze-form");
-const progress = $("check-progress");
+const reportTitle = $("report-title");
+const completedTitle = reportTitle.textContent;
+const progress = $("check-status");
+const count = $("check-count");
 const privacy = $("private");
 const views = [];
 const slots = ["regions", "image-details", "file-checks", "slot-human", "slot-synthid", "matches", "report-actions", "overview"];
@@ -68,6 +71,23 @@ function saveView() {
   current.content = new Map(slots.map(id => [id, Array.from($(id).childNodes)]));
 }
 
+function updateReportHeader() {
+  reportTitle.textContent = !pending ? completedTitle : current.crop ? "Checking selection…" : "Checking image…";
+  $("file-checks").setAttribute("aria-busy", Boolean(pending));
+  $("check-progress").hidden = !pending;
+  count.hidden = true;
+  progress.textContent = "";
+  if (!pending) return;
+  progress.textContent = current.crop ? "Preparing the crop…" : current.src ? "Reading the file…" : "Fetching the image…";
+}
+
+function updateCount() {
+  if (queuedCrop) progress.textContent = "Selection queued. Finishing the original check first.";
+  else if (count.hidden) progress.textContent = "Checking the original image…";
+  else if (count.value === count.max) progress.textContent = "Preparing results…";
+  else progress.textContent = count.value + " of " + count.max + " checks complete";
+}
+
 function showView(view) {
   current = view;
   viewer.reset();
@@ -79,7 +99,7 @@ function showView(view) {
   $("other-sources").hidden = view.private || !view.content;
   $("no-clues").hidden = true;
   $("trail").hidden = true;
-  progress.textContent = "";
+  updateReportHeader();
   setImage(view.src);
   error("");
   updateHints();
@@ -162,16 +182,17 @@ async function run(data, view) {
   const task = pending = new AbortController();
   saveView();
   showView(view);
-  progress.textContent = view.crop ? "Checking selection…" : view.src ? "Reading image…" : "Fetching image…";
-  $("report-title").focus({preventScroll: true});
+  reportTitle.focus({preventScroll: true});
   window.scrollTo(0, 0);
-  let total = 0, finished = 0;
   try {
     const response = await fetch(form.dataset.stream, {method: "POST", body: data, signal: task.signal});
     for await (const event of readEvents(response)) {
       if (task !== pending) return;
       if (event.kind === "image") {
-        total = event.total;
+        count.max = event.total;
+        count.value = 0;
+        count.hidden = false;
+        updateCount();
         if (view.private && event.preview) {
           const preview = await (await fetch(event.preview)).blob();
           if (task !== pending) return;
@@ -185,14 +206,12 @@ async function run(data, view) {
           setImage(view.src);
         }
         if (event.upgraded) window.showToast("Opened the full-size image.");
-        if (!queuedCrop) progress.textContent = "Checking image…";
       } else if (event.kind === "check") {
         const shared = ["human", "synthid"].includes(event.slug);
         insert(shared ? "slot-" + event.slug : "file-checks", event.html, !shared);
         if (shared) $("other-sources").hidden = false;
-        finished++;
-        if (!queuedCrop) progress.textContent = finished === total ? "Looking for useful crops…" :
-          finished + " of " + total + " checks complete";
+        count.value++;
+        updateCount();
       } else if (event.kind === "done") {
         insert("regions", event.regions);
         insert("image-details", event.details);
@@ -208,7 +227,7 @@ async function run(data, view) {
         }
         document.title = view.private ? "Private check · Trace Machine" : "Provenance Report · Trace Machine";
         pending = null;
-        progress.textContent = "";
+        updateReportHeader();
         saveView();
         updateHints();
         if (queuedCrop) {
@@ -232,7 +251,7 @@ async function run(data, view) {
 function submitCrop(data) {
   if (pending) {
     queuedCrop = data;
-    progress.textContent = "Selection queued. Finishing the original check first.";
+    updateCount();
     return;
   }
   if (current.private) {
@@ -254,7 +273,7 @@ $("crop-form").addEventListener("submit", event => {
 $("crop-stage").addEventListener("crop-change", () => {
   if (queuedCrop) {
     queuedCrop = null;
-    progress.textContent = "Checking the original image…";
+    updateCount();
   }
 });
 

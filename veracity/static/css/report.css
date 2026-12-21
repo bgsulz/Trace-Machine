@@ -800,24 +800,18 @@
   .info-article:last-child { border-bottom: 0; }
   .info-article > * + * { margin-top: var(--space-3); }
   .info-article h2 { font-size: var(--text-xl); }
-  .info-article h3, .info-article h5 {
-    font-size: var(--text-md);
-    margin-top: var(--space-5);
+  .info-article figure {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-4);
   }
-  .info-article .lede { color: var(--text-2); font-size: var(--text-lg); }
-  .info-article section {
-    border: var(--hairline);
-    border-radius: var(--radius);
-    padding: var(--space-4);
-    background: var(--surface);
-  }
-  .info-article section > * + * { margin-top: var(--space-3); }
-  .info-article section > :first-child { margin-top: 0; }
-  .info-article figure { display: grid; gap: var(--space-2); }
-  .info-article figcaption { font-size: var(--text-sm); color: var(--text-3); }
+  .info-article figcaption { flex: 1 1 15rem; font-size: var(--text-sm); color: var(--text-2); }
+  .info-article form { margin-top: var(--space-3); }
   .demo-image {
-    max-height: 16rem;
-    width: auto;
+    width: 12rem;
+    height: 12rem;
+    object-fit: contain;
     border-radius: var(--radius);
     border: var(--hairline);
   }

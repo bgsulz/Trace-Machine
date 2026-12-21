@@ -7,11 +7,18 @@
   "synthid": ("Checks by AI providers", "You can send an image to a provider to check for its own marks. Reports from other people are labeled separately from automated results. A check on a similar image applies to that copy."),
   "human": ("Community opinions", "People can share their best guess about an image. Votes may include close copies. They are kept separate from what we found in the file.")
 } %}
+{% set demos = {
+  "c2pa": ("infrared_tree", "An infrared view of a tree on a hill", "OpenAI signed this image. Check it to see the record that came with it.", "Generated with gpt-image-1 in ChatGPT using “An infrared photo of a tree on a hill.”"),
+  "exif": ("bottle", "A bottle", "ComfyUI saved the instructions it used to make this picture inside the file.", "This PNG embeds the ComfyUI prompt and workflow graph.")
+} %}
+{% macro heading(analyzer) -%}
+  <span class="friendly-only">{{ guides.get(analyzer.slug, (analyzer.name,))[0] }}</span><span class="tech-only">{{ analyzer.name }}</span>
+{%- endmacro %}
 {% block content %}
 <header class="page-head">
   <div>
     <h1>How it works</h1>
-    <p>Trace Machine looks for clues about an image’s history. It can’t decide whether the scene is real.</p>
+    <p class="friendly-only">Trace Machine looks for clues about an image’s history. It can’t decide whether the scene is real.</p>
   </div>
   <label class="switch"><input type="checkbox" role="switch" data-tech-toggle /> Technical details</label>
 </header>
@@ -20,7 +27,7 @@
     <h2 class="info-toc__title">Checks</h2>
     <ol>
       {% for analyzer in analyzers %}
-      <li><a href="#info-{{ analyzer.slug }}">{{ guides.get(analyzer.slug, (analyzer.name,))[0] }}</a></li>
+      <li><a href="#info-{{ analyzer.slug }}">{{ heading(analyzer) }}</a></li>
       {% endfor %}
       <li><a href="#info-privacy">Privacy</a></li>
     </ol>
@@ -28,20 +35,31 @@
   <div>
     {% for analyzer in analyzers %}
     {% set info_id = "info-" ~ analyzer.slug %}
-    {% set title, explanation = guides.get(analyzer.slug, (analyzer.name, analyzer.tooltip)) %}
     <article class="info-article" id="{{ info_id }}">
-      <h2><span class="friendly-only">{{ title }}</span><span class="tech-only">{{ analyzer.name }}</span></h2>
-      <p class="friendly-only">{{ explanation }}</p>
+      <h2>{{ heading(analyzer) }}</h2>
+      <p class="friendly-only">{{ guides.get(analyzer.slug, (analyzer.name, analyzer.tooltip))[1] }}</p>
       <div class="tech-only stack">
         {% include "partials/analyzer_infos/" ~ info_id ~ ".html" %}
       </div>
+      {% if analyzer.slug in demos %}
+      {% set file, alt, caption, detail = demos[analyzer.slug] %}
+      <figure>
+        <img class="demo-image" loading="lazy" src="{{ url_for('main.sample_thumbnail', name=file, size='guide') }}" alt="{{ alt }}" />
+        <figcaption>
+          <span class="friendly-only">{{ caption }}</span><span class="tech-only">{{ detail }}</span>
+          <form action="{{ url_for('main.analyze') }}" method="get" data-analyzing>
+            <input type="hidden" name="url" value="{{ url_for('static', filename='info_images/' ~ file ~ '.png', _external=True) }}" />
+            <button type="submit" class="btn">Check this image</button>
+          </form>
+        </figcaption>
+      </figure>
+      {% endif %}
     </article>
     {% endfor %}
     <article class="info-article" id="info-privacy">
       <h2>Privacy</h2>
-      <p>Standard checks save the file and a report on the server. Anyone with the report link can see the image. Image fingerprints, links and contributions help people find related images.</p>
-      <p>Switch on <strong>Private check</strong> before choosing an image. The server processes the file without adding it to the shared collection or saving a report. Pasting a link still asks the image host for a copy. Private crops stay private.</p>
-      <p>History remembers recent standard checks in this browser. Clearing it removes those links from the browser. Shared reports remain available.</p>
+      <p>Standard checks save the image and report on the server for matching and sharing. Anyone with the report link can see the image. <strong>Clear history</strong> removes the links from this browser. Shared reports stay available.</p>
+      <p>Choose <strong>Private check</strong> before selecting an image. The server checks the image and any crops without saving a report or adding them to matching or history. Checking a link still contacts the image host.</p>
     </article>
   </div>
 </div>

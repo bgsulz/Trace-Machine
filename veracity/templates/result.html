@@ -8,7 +8,6 @@
   <div class="workspace-bar">
     <button class="btn btn--sm" id="new-check">{{ icon("arrow-left") }} New check</button>
     <span id="private-label" hidden>Private check</span>
-    <span id="check-progress" role="status"></span>
     <div class="cluster" id="report-actions">{% include "partials/report_actions.html" %}</div>
   </div>
   <div class="report-layout">
@@ -53,8 +52,12 @@
           <input type="checkbox" role="switch" data-tech-toggle />Technical details
         </label>
       </header>
+      <div id="check-progress" hidden>
+        <span id="check-status" role="status"></span>
+        <progress id="check-count" aria-label="Checks completed" hidden></progress>
+      </div>
       <p class="scope-note" id="crop-note" {% if not crop_box %}hidden{% endif %}>This is a new file made from the selected area. Its editing history and file details can differ from the original.</p>
-      <p class="scope-note" id="private-note" hidden>Only the file itself was checked. Matching, online checks, votes and saved reports are off.</p>
+      <p class="scope-note" id="private-note" hidden>Private checks cover the file itself. Matching, online checks, votes and saved reports are off.</p>
       <div id="file-checks">
         {% for row in (rows or {}).values() if row.slug not in ["synthid", "human"] %}
           {% include "partials/analyzer_row.html" %}

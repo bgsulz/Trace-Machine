@@ -133,6 +133,16 @@ def test_sample_buttons_use_small_images(client):
     assert client.get("/examples/unknown/thumbnail").status_code == 404
 
 
+def test_guide_previews_link_to_original_files(client):
+    guide = client.get("/info").get_data(as_text=True)
+    for name in ("bottle", "infrared_tree"):
+        preview = f"/examples/{name}/thumbnail?size=guide"
+        assert guide.count(preview) == 1
+        assert f'/static/info_images/{name}.png"' in guide
+        with Image.open(io.BytesIO(client.get(preview).data)) as thumb:
+            assert max(thumb.size) == 384
+
+
 def test_expired_certificate_and_related_copy_are_distinct():
     row = {"slug": "c2pa", "name": "Signature", "status": "FOUND", "data": {
         "signature_status": "valid", "signer": "Example",
