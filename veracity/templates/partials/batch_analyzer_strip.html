@@ -1,7 +1,30 @@
-<div class="batch-strip">
-  {% for slug, row in item.rows.items() %}
-  <div class="mini-card batch-strip__card" data-slug="{{ slug }}">
-    {% include "partials/analyzers/mini/" ~ slug ~ ".html" %}
+{% from "partials/macros/ui.html" import icon %}
+{% set other = ("synthid", "human") %}
+<div class="batch-findings">
+  <div class="batch-strip">
+    {% for slug, row in item.rows.items() if slug not in other %}
+    {% set finding = describe(row) %}
+    <div class="batch-reading friendly-only" data-state="{{ finding.state }}">
+      <strong>{{ icon(slug) }} {{ finding.title }}</strong>
+      {{ finding.message }}
+      {% if slug == "c2pa" and finding.state in ("found", "action") %}{{ finding.explanation }}{% endif %}
+    </div>
+    <div class="mini-card batch-strip__card tech-only" data-slug="{{ slug }}">
+      {% include "partials/analyzers/mini/" ~ slug ~ ".html" %}
+    </div>
+    {% endfor %}
   </div>
-  {% endfor %}
+  {% set sources = item.rows.values() | selectattr("slug", "in", other) | list %}
+  {% if sources %}
+  <details class="batch-sources" {% if sources | rejectattr("status", "in", ("MANUAL", "NOT FOUND", "NOT AVAILABLE")) | list %}open{% endif %}>
+    <summary>Provider checks and community votes</summary>
+    <div class="batch-strip">
+      {% for row in sources %}
+      <div class="mini-card batch-strip__card" data-slug="{{ row.slug }}">
+        {% include "partials/analyzers/mini/" ~ row.slug ~ ".html" %}
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
 </div>

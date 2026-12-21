@@ -34,7 +34,7 @@
         </a>
         <nav class="site-nav" aria-label="Primary">
           <a href="{{ url_for('main.index') }}" {% if endpoint in ["main.index", "main.view_analysis"] %}class="active-check" aria-current="page"{% else %}class="return-check"{% endif %}>{{ icon("scan") }}Check an image</a>
-          <button type="button" id="recent-link" aria-haspopup="dialog">{{ icon("history") }}History</button>
+          <a href="{{ url_for('main.history') }}" {% if endpoint == "main.history" %}aria-current="page"{% endif %}>{{ icon("history") }}History</a>
           <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>{{ icon("layers") }}Batch check</a>
           <a href="{{ url_for('main.analyzer_info') }}" {% if endpoint == "main.analyzer_info" %}aria-current="page"{% endif %}>{{ icon("info") }}How it works</a>
           <button type="button" id="options-link" aria-haspopup="dialog" aria-label="Settings">
@@ -84,18 +84,6 @@
     <div id="drop-overlay" class="overlay" hidden>
       <div class="overlay__drop">Drop image to analyze</div>
     </div>
-
-    <dialog class="dialog" id="recent-dialog" aria-labelledby="recent-title">
-      <header class="dialog__head">
-        <h2 id="recent-title">Recent checks</h2>
-        <form method="dialog"><button class="btn btn--sm">Close</button></form>
-      </header>
-      <div class="dialog__body">
-        <p class="muted">This browser remembers up to 20 report links. Clearing them leaves shared reports intact.</p>
-        <div id="recent-list"></div>
-        <button id="clear-recent" type="button" class="btn">Clear history</button>
-      </div>
-    </dialog>
 
     <div id="toast-container" aria-live="polite" aria-atomic="true"
       {% with messages = get_flashed_messages() %}

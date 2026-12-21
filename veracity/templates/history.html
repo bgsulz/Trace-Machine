@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/macros/ui.html" import icon %}
+{% block title %}History · Trace Machine{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>History</h1>
+    <p>The last 20 images checked or opened in this browser. Private checks stay out of history.</p>
+  </div>
+  <button class="btn" id="clear-recent" hidden>Clear history</button>
+</header>
+<noscript>Turn on JavaScript to see this browser’s history.</noscript>
+<div class="history-empty" id="history-empty" hidden>
+  {{ icon("history") }}
+  <h2>No recent checks</h2>
+  <a class="btn btn--primary" href="{{ url_for('main.index') }}">Check an image</a>
+</div>
+<ul id="recent-list" aria-label="Recent images"></ul>
+<template id="history-item">
+  <li>
+    <a class="history-report">
+      <span class="history-preview"><img loading="lazy" alt="" /></span>
+      <strong></strong>
+      <time></time>
+      <span class="history-open">Open report {{ icon("arrow-right") }}</span>
+    </a>
+    <button class="btn btn--sm">Remove</button>
+  </li>
+</template>
+<p class="muted" id="history-note" role="status"></p>
+{% endblock %}

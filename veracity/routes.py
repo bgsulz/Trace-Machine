@@ -55,7 +55,7 @@ def handle_csrf_error(error):
     session_missing = "session token is missing" in (error.description or "")
     message = NO_SESSION_MESSAGE if session_missing else STALE_FORM_MESSAGE
 
-    if request.endpoint == "main.check":
+    if request.endpoint in {"main.check", "main.batch_item"}:
         return {"error": message + " Reload the page to continue."}, 400
     if request.headers.get("HX-Request"):
         response = make_response("", 200)
@@ -77,6 +77,8 @@ def handle_csrf_error(error):
 @bp.errorhandler(429)
 def handle_rate_limit(_error):
     """Handle rate limit exceeded errors."""
+    if request.endpoint == "main.batch_item":
+        return {"error": RATE_LIMIT_MESSAGE}, 429
     if request.headers.get("HX-Request"):
         response = make_response("", 429)
         response.headers["HX-Trigger"] = json.dumps({"showToast": RATE_LIMIT_MESSAGE})

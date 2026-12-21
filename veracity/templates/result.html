@@ -4,7 +4,7 @@
 {% block content %}
 <div id="check-error" class="notice" role="alert" hidden></div>
 {% include "partials/analyzer_form.html" %}
-<section id="workspace" {% if not analysis_id %}hidden{% endif %} data-id="{{ analysis_id or '' }}" data-crop="{{ '1' if crop_box else '0' }}">
+<section id="workspace" {% if not analysis_id %}hidden{% else %}data-recent='{{ recent | tojson }}'{% endif %} data-id="{{ analysis_id or '' }}" data-crop="{{ '1' if crop_box else '0' }}">
   <div class="workspace-bar">
     <button class="btn btn--sm" id="new-check">{{ icon("arrow-left") }} New check</button>
     <span id="private-label" hidden>Private check</span>
@@ -91,12 +91,19 @@
   </header>
   <div class="comparison">
     <figure><img id="compare-left" alt="Current image" /><figcaption>Current image</figcaption></figure>
-    <figure><img id="compare-right" alt="Second image" referrerpolicy="no-referrer" hidden /><figcaption id="compare-note" role="status"></figcaption></figure>
+    <figure id="compare-target"><img id="compare-right" alt="Second image" referrerpolicy="no-referrer" hidden /><figcaption id="compare-note" role="status"></figcaption></figure>
   </div>
-  <div class="cluster">
-    <button type="button" class="btn" id="compare-file">Choose another image</button>
-    <input type="file" id="second-file" accept="image/*" hidden />
-    <span class="muted">Files chosen here stay in this browser.</span>
+  <div class="compare-actions">
+    <div class="cluster">
+      <button type="button" class="btn btn--primary" id="compare-file">Choose another image</button>
+      <input type="file" id="second-file" accept="image/*" hidden />
+      <span class="compare-replace">Drop or paste an image or link to replace the second image.</span>
+    </div>
+    <details hidden>
+      <summary>Choose from history</summary>
+      <div id="compare-history" class="cluster"></div>
+    </details>
+    <p class="muted">Files stay in this browser. Links load directly from the image host.</p>
   </div>
 </dialog>
 {% endblock %}

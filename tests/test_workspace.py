@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 from conftest import _make_entropy_image_bytes, _make_test_image_bytes
-from veracity.analysis_cache import load_analysis_metadata
+from veracity.analysis_cache import load_analysis_metadata, store_analysis_payload
 from veracity.analyzers import manager
 from veracity.models import ImageContainment, ImageRegistry, ImageSource, ProvenanceFact
 from veracity.web.findings import describe
@@ -76,6 +77,7 @@ def test_stored_report_and_crops(client, app):
 
     crop = check(client, parent=done["id"], **BOX)[-1]
     assert crop["id"] != done["id"]
+    assert crop["recent"]["crop"] and not done["recent"]["crop"]
     assert "Cropped region" in crop["details"]
     with app.app_context():
         assert ImageContainment.query.count() == 1
@@ -85,6 +87,33 @@ def test_stored_report_and_crops(client, app):
     assert b"region-contained-1" in client.get(done["link"]).data
 
 
+def test_history_tracks_exact_file_contents_across_reports(client, app):
+    assert b'href="/history"' in client.get("/").data
+    assert b'id="recent-list"' in client.get("/history").data
+    data = _make_test_image_bytes()
+    first = check(client, file=(io.BytesIO(data), "a.png"))[-1]["recent"]
+    repeat = check(client, file=(io.BytesIO(data), "b.png"))[-1]["recent"]
+    assert first["id"] != repeat["id"]
+    assert first["fingerprint"] == repeat["fingerprint"]
+
+    # Changing only file metadata counts as new evidence, even with identical pixels.
+    info = PngInfo()
+    info.add_text("Software", "Editor")
+    updated = io.BytesIO()
+    with Image.open(io.BytesIO(data)) as image:
+        image.save(updated, "PNG", pnginfo=info)
+    updated.seek(0)
+    changed = check(client, file=(updated, "a.png"))[-1]["recent"]
+    assert first["fingerprint"] != changed["fingerprint"]
+
+    with app.app_context():
+        legacy_id = store_analysis_payload(None, data, {"mime_type": "image/png"})
+    legacy = client.get(f"/analysis/{legacy_id}/summary").get_json()
+    assert legacy["fingerprint"] == first["fingerprint"]
+    assert client.get("/analysis/" + "0" * 32 + "/summary").status_code == 404
+    assert client.get("/analysis/bogus/summary").status_code == 404
+
+
 def test_private_signed_file_skips_all_persistence(client, app):
     data = (SAMPLES / "infrared_tree.png").read_bytes()
     events = check(client, private="1", file=(io.BytesIO(data), "tree.png"))
@@ -92,6 +121,7 @@ def test_private_signed_file_skips_all_persistence(client, app):
     assert "OpenAI" in next(r["html"] for r in events if r.get("slug") == "c2pa")
     assert events[0]["preview"] is None
     assert events[-1]["link"] is events[-1]["id"] is None
+    assert events[-1]["recent"] is None
     assert not events[-1]["actions"].strip()
     assert "Image tools" not in events[-1]["details"]
     assert "/analysis/" not in json.dumps(events)

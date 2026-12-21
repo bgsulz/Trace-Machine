@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict
 from typing import Any
@@ -10,6 +11,7 @@ from flask import abort, current_app, flash, redirect, render_template, url_for
 from .. import ingestion
 from ..autocrop import detect_overlay_crop
 from ..analysis_cache import (
+    analysis_bytes_path,
     load_analysis_metadata,
     load_analysis_payload,
     load_cached_analyzer_row,
@@ -116,7 +118,28 @@ def analysis_metadata(context, mime_type, source, image_url, crop_box):
         "image_height": context.height,
         "public_url_display": public_url_display,
     }
+    if context.registry_id is not None:
+        metadata["file_hash"] = hashlib.sha256(context.image_bytes).hexdigest()
     return metadata
+
+
+def history_entry(analysis_id, metadata):
+    """Identify identical files across links and uploads, including their metadata."""
+    if not analysis_id:
+        return None
+    fingerprint = metadata.get("file_hash")
+    if not fingerprint:
+        # Older cached reports predate exact-file history.
+        try:
+            with analysis_bytes_path(analysis_id).open("rb") as image:
+                fingerprint = hashlib.file_digest(image, "sha256").hexdigest()
+        except FileNotFoundError:
+            return None
+    return dict(
+        id=analysis_id, fingerprint=fingerprint, crop=bool(metadata.get("crop_box")),
+        width=metadata.get("image_width"), height=metadata.get("image_height"),
+        format=(metadata.get("mime_type") or "").split("/")[-1].upper(),
+    )
 
 
 def finish_analysis(analysis_id, context, metadata, analyzer_rows):
@@ -166,6 +189,7 @@ def report_context(analysis_id, metadata):
     )
     auto_crop = metadata.get("auto_crop") or None
     return dict(
+        recent=history_entry(analysis_id, metadata),
         image_url=url_for("main.serve_analysis_image", analysis_id=analysis_id) if analysis_id else None,
         preview_url=url_for("main.serve_analysis_preview", analysis_id=analysis_id) if analysis_id else None,
         mime_type=metadata.get("mime_type"),

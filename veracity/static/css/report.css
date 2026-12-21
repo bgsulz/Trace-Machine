@@ -799,57 +799,33 @@
   }
 
   /* Batch ----------------------------------------------------------------- */
-  /* Entry form */
   .batch-entry {
     display: grid;
-    grid-template-columns: minmax(0, 44rem) minmax(0, 22rem);
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1.3fr) minmax(19rem, 1fr);
+    gap: clamp(1.25rem, 3vw, 3rem);
     align-items: start;
   }
   @media (max-width: 60rem) {
-    .batch-entry { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+    .batch-entry { grid-template-columns: minmax(0, 1fr); }
   }
-  .batch-form > * + * { margin-top: var(--space-2); }
-  .batch-form > .cluster { margin-top: var(--space-4); }
-  .batch-form__head {
-    display: flex;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: var(--space-3);
-  }
-  .batch-form__count {
-    font-weight: var(--label-weight);
-    font-size: var(--text-xs);
-    color: var(--text-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .batch-form__input {
-    min-height: 14rem;
-    line-height: 1.7;
-    white-space: pre;
-    overflow-x: auto;
-  }
-  .batch-form__status {
-    font-size: var(--text-xs);
-    color: var(--text-3);
-    min-height: 1.55em;
-  }
-  .batch-form[data-state="ok"] .batch-form__count { color: var(--accent-strong); }
-  .batch-form[data-state="warn"] .batch-form__status { color: var(--action); }
-  .batch-form[data-state="error"] .batch-form__status,
-  .batch-form[data-state="error"] .batch-form__count { color: var(--error); }
-  .batch-form[data-state="error"] .batch-form__input { border-color: var(--error); }
-
-  .batch-scope {
-    border-top: var(--hairline);
-    padding-top: var(--space-3);
-  }
-  .batch-scope > .kv { margin-top: var(--space-2); }
-  .batch-scope > .kv + .eyebrow { margin-top: var(--space-5); }
-  .batch-scope .kv { grid-template-columns: 6.5rem 1fr; color: var(--text-2); }
-  @media (max-width: 30rem) {
-    .batch-scope .kv { grid-template-columns: 1fr; }
-  }
+  .batch-form label { display: flex; align-items: baseline; gap: .6rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
+  .batch-form .muted, .batch-queue .muted { font-size: var(--text-sm); font-weight: 400; }
+  .batch-form > p { margin-top: .4rem; }
+  .batch-queue { min-width: 0; padding: 1.25rem; background: var(--surface); border-radius: var(--radius); border: var(--hairline); }
+  .batch-queue header, .batch-row { display: flex; align-items: center; gap: .85rem; }
+  .batch-queue header { justify-content: space-between; border-bottom: var(--hairline); padding-bottom: .8rem; }
+  .batch-queue h2 { font-size: 1.15rem; }
+  #queue-empty { padding-block: 1.25rem; }
+  #batch-list { padding: 0; }
+  .batch-row { margin: 0; padding-block: .65rem; border-bottom: var(--hairline); font-size: var(--text-sm); }
+  .batch-row img, .batch-row .icon { flex: none; width: 2.9rem; height: 2.9rem; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); }
+  .batch-row .icon { padding: .8rem; color: var(--text-2); }
+  .batch-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .batch-row .muted { max-width: 55%; }
+  #batch-status:not(:empty) { margin-top: .7rem; font-size: var(--text-sm); color: var(--action); }
+  .batch-queue .cluster { margin-top: 1.1rem; }
+  #batch-progress { display: block; width: 100%; accent-color: var(--accent); margin-bottom: 1rem; }
+  #batch-title { outline: 0; }
 
   /* Results */
   .batch-summary {
@@ -860,7 +836,6 @@
     gap: var(--space-2) var(--space-5);
     padding-block: var(--space-2);
     margin-bottom: var(--space-4);
-    border-block: var(--hairline);
     font-size: var(--text-sm);
   }
   .batch-summary__counts {
@@ -1016,23 +991,31 @@
     margin-top: var(--space-1);
   }
 
-  /* Strip of mini cards: one bordered sheet with hairline cell dividers, like
-     the signal overview on the full report. */
+  .batch-findings { grid-area: strip; min-width: 0; }
   .batch-strip {
-    grid-area: strip;
-    align-self: end;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
-    gap: 1px;
-    border: var(--hairline);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-2);
+  }
+  .batch-reading {
+    padding: .65rem .8rem;
     border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--surface);
+    font-size: var(--text-sm);
+    color: var(--text-2);
+    overflow-wrap: anywhere;
   }
-  @media (max-width: 40rem) {
-    /* Two short cells per row; the checks with buttons get a full row. */
-    .batch-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
-    .batch-strip > [data-slug="synthid"],
-    .batch-strip > [data-slug="human"] { grid-column: 1 / -1; order: 1; }
+  .batch-reading strong {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .3rem;
+    color: var(--text);
   }
+  .batch-reading[data-state="found"] { background: var(--found-bg); color: var(--text); }
+  .batch-reading[data-state="found"] strong { color: var(--found); }
+  .batch-reading[data-state="error"] strong { color: var(--error); }
+  .batch-sources { font-size: var(--text-sm); }
+  .batch-sources summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: .6rem 0 .1rem; }
+  .batch-sources .batch-strip { margin-top: .8rem; }
 }

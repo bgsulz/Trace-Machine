@@ -82,7 +82,7 @@ def stream_check(data, mime_type, *, private, url=None, crop_box=None,
         finish_analysis(analysis_id, context, metadata, list(rows.values()))
         view = report_context(analysis_id, metadata)
         yield dict(
-            kind="done", id=analysis_id,
+            kind="done", id=analysis_id, recent=view["recent"],
             link=url_for("main.view_analysis", analysis_id=analysis_id) if analysis_id else None,
             regions=render_template("partials/regions.html", **view),
             details=render_template("partials/image_details.html", **view),

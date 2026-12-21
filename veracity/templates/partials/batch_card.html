@@ -1,0 +1,39 @@
+{% from "partials/macros/ui.html" import icon %}
+{% set is_link = (item.url or "").lower().startswith(("http://", "https://")) %}
+{% set url_label = item.url.split("://", 1)[-1] if is_link else (item.filename or item.url) %}
+<article class="batch-card {{ 'batch-card--error' if item.error else 'batch-card--ok' }}" aria-labelledby="batch-item-{{ index }}"{% if item.recent %} data-recent='{{ item.recent | tojson }}'{% endif %}>
+  {% if item.error %}
+  <div class="batch-card__image batch-card__image--empty" aria-hidden="true">{{ icon("image") }}</div>
+  {% else %}
+  {% set report_url = url_for('main.view_analysis', analysis_id=item.analysis_id) %}
+  <a class="batch-card__image" href="{{ report_url }}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+    <img src="{{ url_for('main.serve_analysis_preview', analysis_id=item.analysis_id, small=1) }}" alt="" loading="lazy" decoding="async" />
+  </a>
+  {% endif %}
+  <div class="batch-card__header">
+    <span class="batch-card__index" aria-hidden="true">{{ "%02d" % index }}</span>
+    <div class="batch-card__source">
+      {% if is_link %}
+      <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="batch-card__url" id="batch-item-{{ index }}" title="{{ item.url }}">{{ url_label }}</a>
+      {% else %}
+      <span class="batch-card__url" id="batch-item-{{ index }}" title="{{ url_label }}">{{ url_label }}</span>
+      {% endif %}
+      {% if item.error %}
+      <p class="batch-card__error"><span class="pill" data-state="error"><span class="dot"></span>Not analyzed</span> {{ item.error }}</p>
+      {% elif is_link %}
+      {% set encoded_url = item.url | urlencode %}
+      <p class="batch-card__search">
+        <span class="faint">Reverse search</span>
+        <a href="https://lens.google.com/upload?url={{ encoded_url }}" target="_blank" rel="noopener noreferrer">Google</a>
+        <a href="https://www.bing.com/images/search?view=detailv2&amp;iss=sbi&amp;form=SBIHMP&amp;q=imgurl:{{ encoded_url }}" target="_blank" rel="noopener noreferrer">Bing</a>
+      </p>
+      {% else %}
+      <span class="muted">{{ item.recent.width }} × {{ item.recent.height }} · {{ item.recent.format }}</span>
+      {% endif %}
+    </div>
+    {% if not item.error %}
+      <a href="{{ report_url }}" target="_blank" rel="noopener" class="btn btn--sm batch-card__open">Full Analysis {{ icon("external") }}</a>
+    {% endif %}
+  </div>
+  {% if not item.error %}{% include "partials/batch_analyzer_strip.html" %}{% endif %}
+</article>

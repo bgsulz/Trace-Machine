@@ -1,107 +1,73 @@
+"""Run independent standard checks. Keep filenames out of shared reports."""
+
 from __future__ import annotations
 
 import logging
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 
-from flask import copy_current_request_context, has_request_context, current_app
+from flask import copy_current_request_context
+from PIL import Image
+from werkzeug.datastructures import FileStorage
 
-from ..analysis_cache import store_analysis_payload, store_cached_analyzer_row
-from .analysis_service import _format_public_url
-from ..analyzers.manager import get_active_analyzers, run_all_analyzers
-from .remote_image_service import fetch_remote_image
+from .. import db, ingestion
+from ..analysis_cache import store_analysis_payload
+from ..analyzers.manager import get_active_analyzers
 from ..registry import prepare_analysis_context
 from . import voting_service
+from .analysis_service import _prime_analyzer_rows, analysis_metadata, finish_analysis
+from .remote_image_service import fetch_remote_image
 
 logger = logging.getLogger(__name__)
-
-MAX_BATCH_URLS = 10
-
-
-def process_batch_urls(urls: list[str]) -> list[dict]:
-    """Process a list of image URLs in parallel.
-
-    Returns a list of result dicts, one per unique URL, each containing:
-    - url, analysis_id, error, metadata, public_url_display
-    """
-    seen: set[str] = set()
-    unique_urls: list[str] = []
-    for url in urls:
-        if url not in seen:
-            seen.add(url)
-            unique_urls.append(url)
-
-    app = current_app._get_current_object()
-    results: dict[str, dict] = {}
-
-    with ThreadPoolExecutor(max_workers=5, thread_name_prefix="batch") as executor:
-        # Give each worker its own context so links to our bundled samples
-        # use the same local-file shortcut as single-image checks.
-        future_to_url = {}
-        for url in unique_urls:
-            worker = (copy_current_request_context(_process_single_url)
-                      if has_request_context() else _process_single_url)
-            future_to_url[executor.submit(worker, app, url)] = url
-        for future in as_completed(future_to_url):
-            url = future_to_url[future]
-            try:
-                results[url] = future.result()
-            except Exception as exc:
-                logger.exception("Batch processing failed for %s", url)
-                results[url] = {
-                    "url": url,
-                    "analysis_id": None,
-                    "error": str(exc) or "Unexpected error",
-                    "public_url_display": _format_public_url(url),
-                }
-
-    return [results[url] for url in unique_urls]
+MAX_BATCH_ITEMS = 10
 
 
-def _process_single_url(app, url: str) -> dict:
-    """Process a single URL within a Flask app context."""
-    with app.app_context():
-        return _do_process_url(url)
-
-
-def _do_process_url(url: str) -> dict:
-    """Fetch, analyze, and cache a single image URL."""
-    fetched = fetch_remote_image(url)
-    image_bytes = fetched.image_bytes
-    mime_type = fetched.mime_type
-
-    context = prepare_analysis_context(image_bytes)
-    voting_service.persist_source_url(context.phash, url)
-
-    public_url_display = _format_public_url(url)
-
-    metadata = {
-        "mime_type": mime_type,
-        "source": "url",
-        "image_url": fetched.fetch_url,
-        "public_url": url,
-        "analysis_link": None,
-        "phash": context.phash,
-        "whash": context.whash,
-        "registry_id": context.registry_id,
-        "crop_box": None,
-        "full_res_url": fetched.full_res_url if not fetched.upgraded else None,
-        "image_width": context.width,
-        "image_height": context.height,
-        "public_url_display": public_url_display,
-    }
-    analysis_id = store_analysis_payload(None, image_bytes, metadata)
-
-    # Prime analyzer cache
-    rows = run_all_analyzers(context, analyzers=get_active_analyzers())
-    for row in rows:
-        slug = row.get("slug")
-        if slug:
-            store_cached_analyzer_row(analysis_id, slug, row)
-
-    return {
+def check_item(item: str | FileStorage) -> dict:
+    url = item if isinstance(item, str) else None
+    result = {
         "url": url,
-        "analysis_id": analysis_id,
+        "filename": None,
+        "analysis_id": None,
         "error": None,
-        "metadata": metadata,
-        "public_url_display": public_url_display,
     }
+    try:
+        if url is not None:
+            if not url.lower().startswith(("http://", "https://")):
+                raise ingestion.IngestionError("Invalid URL format. Use a link starting with http:// or https://.")
+            fetched = fetch_remote_image(url)
+            data, mime = fetched.image_bytes, fetched.mime_type
+        else:
+            result["filename"] = (item.filename or "Uploaded image").replace("\\", "/").rsplit("/", 1)[-1]
+            data = item.read()
+            ingestion.validate_image_bytes(data)
+            mime = ingestion.sniff_mime_type(data, item.mimetype)
+
+        context = prepare_analysis_context(data)
+        voting_service.persist_source_url(context.phash, url)
+        metadata = analysis_metadata(context, mime, "url" if url else "file", url, None)
+        if url:
+            metadata["image_url"] = fetched.fetch_url
+            metadata["full_res_url"] = None if fetched.upgraded else fetched.full_res_url
+        analysis_id = store_analysis_payload(None, data, metadata)
+        rows = _prime_analyzer_rows(analysis_id, context, get_active_analyzers())
+        finish_analysis(analysis_id, context, metadata, rows)
+        result.update(analysis_id=analysis_id, metadata=metadata)
+    except ingestion.IngestionError as exc:
+        result["error"] = str(exc)
+    except Image.DecompressionBombError:
+        result["error"] = "This image is too large to open."
+    except Exception:
+        db.session.rollback()
+        logger.exception("Batch item failed")
+        result["error"] = "This image could not be checked. Try another copy."
+    return result
+
+
+def process_batch(items: list[str | FileStorage]) -> list[dict]:
+    """Form fallback. Keep input order even when individual items fail."""
+    # SQLite serializes writes. In-memory databases also share a single
+    # connection, so one worker's rollback could undo another's new report.
+    if len(items) < 2 or db.engine.dialect.name == "sqlite":
+        return [check_item(item) for item in items]
+    with ThreadPoolExecutor(max_workers=5, thread_name_prefix="batch") as pool:
+        jobs = [pool.submit(copy_current_request_context(check_item), item) for item in items]
+        return [job.result() for job in jobs]

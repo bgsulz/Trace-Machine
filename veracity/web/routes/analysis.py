@@ -10,10 +10,11 @@ from flask import Blueprint, abort, current_app, flash, jsonify, make_response, 
 from PIL import Image, ImageOps
 
 from ... import ingestion
-from ...analysis_cache import load_analysis_payload
+from ...analysis_cache import load_analysis_metadata, load_analysis_payload
 from ...services.analysis_service import (
     _prepare_row_for_render,
     handle_remote_analysis,
+    history_entry,
     perform_analysis,
     render_analysis_page,
     render_analyzer_fragment_html,
@@ -93,6 +94,19 @@ def register_analysis_routes(
         if page is None:
             return expired_analysis_response()
         return page
+
+    @bp.get("/history")
+    def history():
+        return render_template("history.html")
+
+    @bp.get("/analysis/<analysis_id>/summary")
+    def report_summary(analysis_id):
+        # Old browser histories only have a report ID, timestamp and crop group.
+        metadata = load_analysis_metadata(analysis_id)
+        entry = history_entry(analysis_id, metadata) if metadata else None
+        if not entry:
+            abort(404)
+        return jsonify(entry)
 
     @bp.route("/analysis/<analysis_id>/analyzers/<slug>")
     def analyzer_fragment(analysis_id: str, slug: str):

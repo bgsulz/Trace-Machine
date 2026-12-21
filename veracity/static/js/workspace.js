@@ -1,3 +1,4 @@
+import { imageInput } from "./image_input.js";
 import { enableViewer } from "./viewer.js";
 
 const $ = id => document.getElementById(id);
@@ -223,7 +224,7 @@ async function run(data, view) {
         views.push(view);
         if (view.id) {
           history.pushState(null, "", view.link);
-          window.recentChecks.save(view.id, views[0].id);
+          window.recentChecks.save(event.recent, views[0].id);
         }
         document.title = view.private ? "Private check · Trace Machine" : "Provenance Report · Trace Machine";
         pending = null;
@@ -311,32 +312,10 @@ privacy.onchange = () => {
 };
 privacy.onchange();
 
-let depth = 0;
-const external = event => event.dataTransfer.types.includes("Files") && !event.dataTransfer.types.includes("application/x-trace-machine");
-document.addEventListener("dragover", event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); });
-document.addEventListener("dragenter", event => {
-  if (external(event) && ++depth === 1) $("drop-overlay").hidden = false;
-});
-document.addEventListener("dragleave", event => {
-  if (external(event) && --depth <= 0) $("drop-overlay").hidden = true;
-});
-document.addEventListener("drop", event => {
-  depth = 0;
-  $("drop-overlay").hidden = true;
-  if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-  if (external(event) && event.dataTransfer.files[0] && !document.querySelector("dialog[open]")) start(event.dataTransfer.files[0]);
-});
-document.addEventListener("paste", event => {
-  if (document.querySelector("dialog[open]")) return;
-  const data = event.clipboardData;
-  const file = data.files[0];
-  if (file?.type.startsWith("image/")) {
-    event.preventDefault();
-    start(file);
-  } else if (!event.target.matches("input, textarea, [contenteditable]")) {
-    const url = data.getData("text").trim();
-    if (/^https?:\/\/\S+$/i.test(url)) start(null, url);
-  }
+imageInput({
+  highlight: on => { $("drop-overlay").hidden = !on; },
+  files: ([file]) => start(file),
+  text: value => { if (/^https?:\/\/\S+$/i.test(value)) start(null, value); },
 });
 
 if (workspace.dataset.id) {
@@ -344,7 +323,7 @@ if (workspace.dataset.id) {
   current = {id, src: image.src, link: location.pathname, crop: workspace.dataset.crop === "1"};
   for (const entry of window.recentChecks.related(id)) {
     const link = "/analysis/" + entry.id;
-    views.push(entry.id === id ? current : {id: entry.id, src: link + "/preview", link, crop: entry.root !== entry.id});
+    views.push(entry.id === id ? current : {id: entry.id, src: link + "/preview", link, crop: entry.crop ?? (entry.root !== entry.id)});
   }
   if (!views.includes(current)) views.push(current);
   saveView();
