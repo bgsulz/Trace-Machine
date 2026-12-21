@@ -14,6 +14,12 @@ if PROJECT_ROOT not in sys.path:
 from veracity import create_app, db  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def isolate_provider_key(monkeypatch):
+    # A developer's .env must never enable paid calls or change test defaults.
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
 @pytest.fixture
 def app(tmp_path_factory):
     instance_path = tmp_path_factory.mktemp("instance")
