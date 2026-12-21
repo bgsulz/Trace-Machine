@@ -676,3 +676,11 @@ def test_pages_load_the_font_early_and_keep_it(client):
     assert font[1].rsplit("/", 1)[1] in client.get("/static/css/app.css").get_data(as_text=True)
     assert "immutable" in client.get(font[1]).headers["Cache-Control"]
     assert "immutable" not in client.get("/static/css/app.css").headers["Cache-Control"]
+
+
+def test_postgres_url_names_the_installed_driver(monkeypatch, tmp_path):
+    from veracity import create_app
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user@localhost/example")
+    app = create_app({"INSTANCE_PATH": str(tmp_path)})
+    assert app.config["SQLALCHEMY_DATABASE_URI"] == "postgresql+psycopg2://user@localhost/example"

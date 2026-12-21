@@ -50,6 +50,11 @@ def create_app(test_config=None):
             "If you are in production, ensure the environment variable is set."
         )
 
+    # SQLAlchemy 2.1 changed which driver a bare postgresql:// URL means. Name
+    # the one in requirements.txt so either version works.
+    if db_url.startswith("postgresql://"):
+        db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+
     secret_key = os.environ.get("SECRET_KEY", "dev")
     kofi_token = os.environ.get("KOFI_TOKEN", "")
     proxy_fix_enabled = os.environ.get("PROXY_FIX_ENABLED", "").strip().lower() in (
