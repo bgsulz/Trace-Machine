@@ -6,6 +6,26 @@
 
 @layer reset, tokens, base, layout, components, report, utilities;
 
+/* schibsted-grotesk-latin-ext-wght-normal */
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url(../fonts/schibsted-grotesk-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* schibsted-grotesk-latin-wght-normal */
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url(../fonts/schibsted-grotesk-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 /* -------------------------------------------------------------------------- */
 @layer reset {
   *,
@@ -47,13 +67,12 @@
   :root {
     color-scheme: light;
 
-    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    --font-brand: "Quando", Georgia, "Times New Roman", serif;
+    --font-ui: "Schibsted Grotesk", system-ui, sans-serif;
+    --label-weight: 600;
 
-    --text-xs: 0.75rem;
-    --text-sm: 0.8125rem;
-    --text-md: 0.9375rem;
+    --text-xs: .81rem;
+    --text-sm: .9rem;
+    --text-md: 1rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.375rem;
     --text-2xl: 1.75rem;
@@ -68,24 +87,26 @@
 
     --radius-sm: 3px;
     --radius: 5px;
-    --container: 76rem;
+    --container: 88rem;
+    --rail-width: 13.5rem;
     --hairline: 1px solid var(--border);
 
-    /* Light palette */
-    --bg: #f6f6f3;
-    --surface: #ffffff;
-    --surface-2: #efefeb;
-    --border: #dddcd6;
-    --border-strong: #c3c2bb;
-    --text: #1c1e1f;
-    --text-2: #55595b;
-    --text-3: #83878a;
-
-    --accent: #1a7676;
-    --accent-strong: #125858;
-    --accent-bg: #e2efee;
-    --on-accent: #ffffff;
-    --focus: #2ca0a0;
+    --bg: #f5f6f8;
+    --surface: #fff;
+    --surface-2: #e9ecf0;
+    --rail: #282e36;
+    --rail-selected: #424b57;
+    --text: #1c232d;
+    --text-2: color-mix(in srgb, var(--text) 80%, var(--bg));
+    --text-3: color-mix(in srgb, var(--text) 70%, var(--bg));
+    --border: color-mix(in srgb, var(--text) 18%, var(--surface));
+    --border-strong: color-mix(in srgb, var(--text) 38%, var(--surface));
+    --accent: #195bc5;
+    --accent-strong: #15499b;
+    --accent-bg: #e6edf8;
+    --on-accent: white;
+    --focus: var(--accent);
+    --checker: var(--surface-2);
 
     --found: var(--accent);
     --found-bg: var(--accent-bg);
@@ -99,26 +120,21 @@
     --vote-ai: #b0304a;
 
     --shadow-pop: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 2px 6px rgb(0 0 0 / 0.08);
-    --checker: #e9e9e5;
   }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --bg: #111313;
-    --surface: #171a1a;
-    --surface-2: #1f2323;
-    --border: #2a2f2f;
-    --border-strong: #3a4141;
-    --text: #e3e6e5;
-    --text-2: #a2a9a7;
-    --text-3: #747b79;
-
-    --accent: #3fb3ad;
-    --accent-strong: #62c9c3;
-    --accent-bg: #142e2d;
-    --on-accent: #06201f;
-    --focus: #3fb3ad;
+    --bg: #181b20;
+    --surface: #22262c;
+    --surface-2: #2d333b;
+    --rail: #111418;
+    --rail-selected: #333a44;
+    --text: #f0f2f5;
+    --accent: #8dbdff;
+    --accent-strong: #c0d9ff;
+    --accent-bg: #29384c;
+    --on-accent: var(--bg);
 
     --action: #e3a743;
     --action-bg: #2d2412;
@@ -130,25 +146,22 @@
     --vote-ai: #eb7189;
 
     --shadow-pop: 0 10px 30px -10px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
-    --checker: #1d2121;
   }
 
   /* Before theme.js runs (or without JS), follow the system preference. */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) {
       color-scheme: dark;
-      --bg: #111313;
-      --surface: #171a1a;
-      --surface-2: #1f2323;
-      --border: #2a2f2f;
-      --border-strong: #3a4141;
-      --text: #e3e6e5;
-      --text-2: #a2a9a7;
-      --text-3: #747b79;
-      --accent: #3fb3ad;
-      --accent-strong: #62c9c3;
-      --accent-bg: #142e2d;
-      --on-accent: #06201f;
+      --bg: #181b20;
+      --surface: #22262c;
+      --surface-2: #2d333b;
+      --rail: #111418;
+      --rail-selected: #333a44;
+      --text: #f0f2f5;
+      --accent: #8dbdff;
+      --accent-strong: #c0d9ff;
+      --accent-bg: #29384c;
+      --on-accent: var(--bg);
       --action: #e3a743;
       --action-bg: #2d2412;
       --error: #f07b70;
@@ -156,7 +169,6 @@
       --vote-real: #5dbd83;
       --vote-edited: #e3a743;
       --vote-ai: #eb7189;
-      --checker: #1d2121;
     }
   }
 }
@@ -207,7 +219,8 @@
   }
 
   code, pre, kbd, samp {
-    font-family: var(--font-mono);
+    font-family: inherit;
+    font-weight: var(--label-weight);
     font-size: 0.875em;
   }
   code {
@@ -319,9 +332,10 @@
 
   /* Header ---------------------------------------------------------------- */
   .site-header {
-    border-bottom: var(--hairline);
-    background: var(--surface);
+    color: white;
+    background: var(--rail);
   }
+  .site-header :focus-visible { outline-color: #a1caff; }
   .site-header__inner {
     display: flex;
     align-items: center;
@@ -330,17 +344,16 @@
   }
   .brand {
     display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
+    align-items: center;
+    gap: .6rem;
     text-decoration: none;
     color: inherit;
     flex-shrink: 0;
   }
   .brand:hover { color: inherit; }
   .brand__name {
-    font-family: var(--font-brand);
-    font-size: 1.3rem;
-    color: var(--accent);
+    font-size: 1.2rem;
+    font-weight: 750;
     line-height: 1;
     white-space: nowrap;
   }
@@ -358,38 +371,38 @@
     gap: var(--space-2);
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius);
-    color: var(--text-2);
+    color: #e2e6ec;
     text-decoration: none;
     font-size: var(--text-sm);
+    font-weight: 550;
+    min-height: 2.5rem;
     background: none;
     border: 0;
     white-space: nowrap;
   }
-  .site-nav a:hover,
-  .site-nav button:hover {
-    color: var(--text);
-    background: var(--surface-2);
+  .site-nav a:hover, .site-nav button:hover, .site-nav a[aria-current] {
+    color: white;
+    background: var(--rail-selected);
   }
-  .site-nav a[aria-current="page"] {
-    color: var(--text);
-    font-weight: 600;
-  }
+  .site-nav .active-check { display: none; }
 
-  /* Compact intake in the header on non-home pages */
-  .header-intake {
-    flex: 1;
-    max-width: 26rem;
-    margin-left: var(--space-4);
+  @media (min-width: 63rem) {
+    body:has(> .site-header) { padding-left: var(--rail-width); }
+    .site-header { position: fixed; inset: 0 auto 0 0; width: var(--rail-width); overflow-y: auto; }
+    .site-header__inner { flex-direction: column; padding: 1.65rem 1rem; align-items: stretch; }
+    .site-nav { flex-direction: column; align-items: stretch; margin: 1.2rem 0; gap: .5rem; }
+    .site-nav .active-check { display: inline-flex; }
+    .site-nav a, .site-nav button { gap: .8rem; font-size: .95rem; min-height: 2.8rem; }
+    .site-nav .icon { font-size: 1.15rem; }
+    #options-link { margin-top: 1rem; }
+  }
+  @media (max-width: 62.99rem) {
+    .site-header__inner { flex-wrap: wrap; justify-content: space-between; gap: .35rem; padding-block: .75rem; }
+    .site-nav { justify-content: center; flex-wrap: wrap; margin-left: 0; }
   }
   @media (max-width: 48rem) {
-    .header-intake { display: none; }
-    .site-nav .nav-label { display: none; }
-  }
-  @media (max-width: 30rem) {
-    .site-nav .nav-home { display: none; }
-    .site-nav a,
-    .site-nav button { padding-inline: var(--space-2); }
-    .brand__name { font-size: 1.15rem; }
+    .site-header__inner { justify-content: center; padding-bottom: .4rem; }
+    .site-nav { width: 100%; }
   }
 
   /* Footer ---------------------------------------------------------------- */
@@ -417,7 +430,6 @@
     margin-bottom: var(--space-5);
   }
   .page-head h1 {
-    font-family: var(--font-brand);
     font-weight: 400;
   }
   .page-head p {
@@ -455,6 +467,9 @@
   .icon--brand {
     stroke: none;
     fill: currentColor;
+  }
+  @media (max-width: 62.99rem) {
+    .site-nav .icon { display: none; }
   }
   .brand-google { color: #8e75b2; }
   .brand-meta { color: #0467df; }
@@ -557,7 +572,7 @@
   }
   textarea.field {
     min-height: 10rem;
-    font-family: var(--font-mono);
+    font-weight: var(--label-weight);
     font-size: var(--text-sm);
     resize: vertical;
   }
@@ -710,15 +725,14 @@
 
   /* Labels ---------------------------------------------------------------- */
   .eyebrow {
-    font-family: var(--font-mono);
+    font-weight: var(--label-weight);
     font-size: var(--text-xs);
-    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-3);
   }
   .muted { color: var(--text-2); }
   .faint { color: var(--text-3); }
-  .mono { font-family: var(--font-mono); font-size: 0.9em; }
+  .mono { font-weight: var(--label-weight); font-size: 0.9em; }
 
   /* Panels ---------------------------------------------------------------- */
   .panel {
@@ -731,19 +745,16 @@
   /* Notices --------------------------------------------------------------- */
   .notice,
   .flash-warning {
-    border-left: 3px solid var(--action);
     background: var(--action-bg);
-    border-radius: 0 var(--radius) var(--radius) 0;
+    border-radius: var(--radius);
     padding: var(--space-2) var(--space-3);
     font-size: var(--text-sm);
     color: var(--text);
   }
   .notice--info {
-    border-left-color: var(--border-strong);
     background: var(--surface-2);
   }
   .notice--error {
-    border-left-color: var(--error);
     background: var(--error-bg);
   }
   .notice > * + * { margin-top: var(--space-2); }
@@ -757,9 +768,8 @@
   }
   .kv dt {
     color: var(--text-3);
-    font-family: var(--font-mono);
+    font-weight: var(--label-weight);
     font-size: var(--text-xs);
-    letter-spacing: 0.02em;
     padding-top: 0.12rem;
   }
   .kv dd {
@@ -815,7 +825,7 @@
     gap: 0.4rem;
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
-    font-family: var(--font-mono);
+    font-weight: var(--label-weight);
     font-size: var(--text-xs);
     white-space: nowrap;
     color: var(--text-2);

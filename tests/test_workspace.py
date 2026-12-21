@@ -64,6 +64,9 @@ def test_stored_report_and_crops(client, app):
     assert done["link"] == "/analysis/" + done["id"]
     assert client.get(done["link"] + "/raw").data == data
     assert "Copy report link" in done["actions"]
+    assert 'aria-label="Image tools"' in done["details"]
+    assert "Download image" in done["details"]
+    assert "<details" not in done["details"]
     page = client.get(done["link"])
     assert b'hx-trigger="load"' not in page.data
     assert b"Editing history" in page.data
@@ -90,6 +93,7 @@ def test_private_signed_file_skips_all_persistence(client, app):
     assert events[0]["preview"] is None
     assert events[-1]["link"] is events[-1]["id"] is None
     assert not events[-1]["actions"].strip()
+    assert "Image tools" not in events[-1]["details"]
     assert "/analysis/" not in json.dumps(events)
     cropped = check(client, private="1", file=(io.BytesIO(data), "tree.png"), **BOX)
     assert cropped[0]["preview"].startswith("data:image/png;base64,")

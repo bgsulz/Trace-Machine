@@ -13,7 +13,7 @@
   <form class="batch-form" method="post" action="{{ url_for('main.batch_submit') }}" data-analyzing data-batch-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="batch-form__head">
-      <label class="sr-only" for="batch-urls">Image URLs, one per line</label>
+      <label for="batch-urls">Image links, one per line</label>
       <span class="batch-form__count" data-batch-count aria-hidden="true">0 / 10</span>
     </div>
     <textarea

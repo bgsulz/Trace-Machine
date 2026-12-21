@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Trace Machine Provenance Report</title>
     <style>
+      @font-face {
+        font-family: "Schibsted Grotesk";
+        src: url("{{ url_for('static', filename='fonts/schibsted-grotesk-latin-wght-normal.woff2') }}") format("woff2");
+        font-weight: 400 900;
+        font-display: swap;
+      }
       :root {
         color-scheme: light;
       }
       body {
         margin: 0;
-        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+        font-family: "Schibsted Grotesk", system-ui, sans-serif;
         color: #111;
         background: #fff;
       }
@@ -47,7 +53,8 @@
         margin: 0;
         white-space: pre-wrap;
         word-break: break-word;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: inherit;
+        font-weight: 550;
         font-size: 0.8rem;
       }
       summary { cursor: pointer; margin-top: 1.5rem; font-weight: 600; }

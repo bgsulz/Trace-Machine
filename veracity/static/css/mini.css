@@ -70,7 +70,7 @@
   .mini-card:has([data-status="DETECTED"]),
   .mini-card:has([data-status="SIMILAR"]),
   .mini-card:has([data-status="REPORTED"]) {
-    border-left: 3px solid var(--found);
+    background: var(--found-bg);
   }
   .mini-card-content {
     display: flex;
@@ -81,9 +81,8 @@
   }
   .mini-card-title {
     flex-wrap: wrap;
-    font-family: var(--font-mono);
+    font-weight: var(--label-weight);
     font-size: 0.6875rem;
-    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-3);
     display: flex;
@@ -95,7 +94,6 @@
     font-family: var(--font-ui);
     font-size: 0.6875rem;
     text-transform: none;
-    letter-spacing: normal;
   }
 
   .mini-card-status {
@@ -139,7 +137,7 @@
   .mini-matches-header { font-weight: 600; color: var(--text-2); margin-bottom: var(--space-1); }
   .mini-match-row { display: flex; justify-content: space-between; gap: var(--space-2); }
   .mini-match-info { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mini-match-distance { flex-shrink: 0; color: var(--text-3); font-family: var(--font-mono); }
+  .mini-match-distance { flex-shrink: 0; color: var(--text-3); font-weight: var(--label-weight); }
   .mini-match-more { color: var(--text-3); }
 
   .mini-vote-counts {
@@ -207,7 +205,6 @@
      colours match the full report (found / none / action / off / error). */
   .batch-strip__card {
     --cell-state: var(--text-3);
-    position: relative;
     min-height: 6.5rem;
     padding: var(--space-2) var(--space-3);
     border: 0;
@@ -216,20 +213,10 @@
   }
   .batch-strip__card:has([data-status="FOUND"], [data-status="DETECTED"], [data-status="REPORTED"], [data-status="SIMILAR"]) {
     --cell-state: var(--found);
-    border-left: 0;
   }
   .batch-strip__card:has([data-status="MANUAL"]) { --cell-state: var(--action); }
   .batch-strip__card:has([data-status="NOT AVAILABLE"]) { --cell-state: var(--border-strong); }
   .batch-strip__card:has([data-status="ERROR"]) { --cell-state: var(--error); }
-
-  /* Accent rule on cells that want attention, as on the report overview. */
-  .batch-strip__card:has([data-status="FOUND"], [data-status="DETECTED"], [data-status="REPORTED"], [data-status="SIMILAR"], [data-status="MANUAL"], [data-status="ERROR"])::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 2px;
-    background: var(--cell-state);
-  }
 
   .batch-strip__card .mini-card-title {
     justify-content: flex-start;

@@ -46,25 +46,30 @@
       <div id="image-details">{% if analysis_id %}{% include "partials/image_details.html" %}{% endif %}</div>
     </aside>
     <section class="report" aria-labelledby="report-title">
-      <header class="report-head">
-        <h1 id="report-title" tabindex="-1">What we found</h1>
-        <label class="switch report-tech-toggle">
-          <input type="checkbox" role="switch" data-tech-toggle />Technical details
-        </label>
-      </header>
-      <div id="check-progress" hidden>
-        <span id="check-status" role="status"></span>
-        <progress id="check-count" aria-label="Checks completed" hidden></progress>
+      <div class="report-heading">
+        <header class="report-head">
+          <h1 id="report-title" tabindex="-1">What we found</h1>
+          <label class="switch report-tech-toggle">
+            <input type="checkbox" role="switch" data-tech-toggle />Technical details
+          </label>
+        </header>
+        <div id="check-progress" hidden>
+          <span id="check-status" role="status"></span>
+          <progress id="check-count" aria-label="Checks completed" hidden></progress>
+        </div>
       </div>
-      <p class="scope-note" id="crop-note" {% if not crop_box %}hidden{% endif %}>This is a new file made from the selected area. Its editing history and file details can differ from the original.</p>
-      <p class="scope-note" id="private-note" hidden>Private checks cover the file itself. Matching, online checks, votes and saved reports are off.</p>
-      <div id="file-checks">
-        {% for row in (rows or {}).values() if row.slug not in ["synthid", "human"] %}
-          {% include "partials/analyzer_row.html" %}
-        {% endfor %}
-      </div>
-      <p class="scope-note" id="no-clues" hidden>Sharing an image can strip away clues. If you have the original file, try checking that too.</p>
-      <div id="matches">{% if analysis_id %}{% include "partials/analysis_table.html" %}{% endif %}</div>
+      <section class="file-section" aria-labelledby="file-title">
+        <p class="scope-note" id="crop-note" {% if not crop_box %}hidden{% endif %}>This is a new file made from the selected area. Its editing history and file details can differ from the original.</p>
+        <p class="scope-note" id="private-note" hidden>Private checks cover the file itself. Matching, online checks, votes and saved reports are off.</p>
+        <h2 id="file-title">In this file</h2>
+        <div id="file-checks">
+          {% for row in (rows or {}).values() if row.slug not in ["synthid", "human"] %}
+            {% include "partials/analyzer_row.html" %}
+          {% endfor %}
+        </div>
+        <p class="scope-note" id="no-clues" hidden>Sharing an image can strip away clues. If you have the original file, try checking that too.</p>
+        <div id="matches">{% if analysis_id %}{% include "partials/analysis_table.html" %}{% endif %}</div>
+      </section>
       <div id="other-sources" {% if not analysis_id %}hidden{% endif %}>
         <h2>Other sources</h2>
         {% for slug in ["synthid", "human"] %}

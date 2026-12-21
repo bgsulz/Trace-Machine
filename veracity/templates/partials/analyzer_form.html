@@ -1,37 +1,23 @@
 {% from "partials/macros/ui.html" import icon %}
 <section class="welcome" id="start" {% if analysis_id %}hidden{% endif %}>
-  <h1>Where did this image come from?</h1>
-  <p class="intro">Look for editing history, hidden details and similar images.</p>
+  <header class="welcome-copy">
+    <h1>Check an image</h1>
+    <p class="intro">Look for editing history, camera and AI tool settings, and similar images.</p>
+  </header>
   <form action="{{ url_for('main.analyze') }}" data-stream="{{ url_for('main.check') }}" method="post" enctype="multipart/form-data" id="analyze-form" data-intake>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <input type="file" id="file" name="file" accept="image/*,.heic,.heif" hidden />
     <noscript><p>Turn on JavaScript for uploads, comparison and private checks. You can still check an image link below.</p>
-      <style>.pick-file, .examples, .privacy, .photo-mark, .drop-surface > p { display: none; }</style>
+      <style>.file-entry, .examples, .privacy { display: none !important; }</style>
     </noscript>
     <div class="drop-surface" data-dropzone>
-      <svg class="photo-mark" viewBox="0 0 140 108" aria-hidden="true">
-        <g transform="rotate(-13 69 55)">
-          <rect x="18" y="14" width="93" height="77" rx="8" fill="#b7cef6" stroke="#759ddf" stroke-width="2"/>
-          <rect x="25" y="21" width="79" height="56" rx="3" fill="#638ac5"/>
-        </g>
-        <g transform="rotate(7 75 53)">
-          <rect x="32" y="15" width="92" height="77" rx="8" fill="white" stroke="#274c8e" stroke-width="2.4"/>
-          <clipPath id="scene"><rect x="39" y="22" width="78" height="57" rx="3"/></clipPath>
-          <g clip-path="url(#scene)">
-            <path fill="#c3e6ff" d="M38 21h80v59H38z"/>
-            <circle cx="96" cy="39" r="10" fill="#ffbb52"/>
-            <path fill="#72acee" d="M34 66 63 37 90 66 105 51 124 69V84H34z"/>
-            <path fill="#4076c8" d="m34 52 27 8 10-5 24 13 24-9v23H34z"/>
-            <path fill="#184182" d="M32 77q24-11 41-10t53-12v32H32z"/>
-          </g>
-        </g>
-        <path d="M15 36V23q0-4 4-4h12m80 0h12q4 0 4 4v13M15 73v13q0 4 4 4h12m80 0h12q4 0 4-4V73" fill="none" stroke="#2963cb" stroke-width="3" stroke-linecap="round"/>
-      </svg>
-      <button type="button" class="btn btn--primary pick-file" data-file-trigger>{{ icon("upload") }} Choose an image</button>
-      <p>Drop or paste an image here</p>
+      <div class="file-entry">
+        <button type="button" class="btn btn--primary pick-file" data-file-trigger>{{ icon("upload") }} Choose an image</button>
+        <p>Drop or paste an image here</p>
+      </div>
       <div class="link-entry">
-        <label class="sr-only" for="image_url">Image link</label>
-        <input class="field" type="url" id="image_url" name="image_url" placeholder="Paste an image link" autocomplete="off" />
+        <label for="image_url">{{ icon("link") }}<span class="sr-only">Image link</span></label>
+        <input class="field" type="url" id="image_url" name="image_url" placeholder="Paste image link" autocomplete="off" />
         <button type="submit" class="btn">Check link</button>
       </div>
     </div>
@@ -41,11 +27,11 @@
     </div>
   </form>
   <div class="examples">
-    <span>Try an example</span>
-    {% for file, label in [('infrared_tree', 'Signed image'), ('bottle', 'AI tool settings')] %}
+    <h2>Try an example</h2>
+    {% for file, label, detail in [('infrared_tree', 'Signed image', 'See who signed the file'), ('bottle', 'AI tool settings', 'See how it was made')] %}
     <button type="button" class="btn example" data-sample="{{ url_for('static', filename='info_images/' ~ file ~ '.png') }}">
-      <img loading="lazy" src="{{ url_for('main.sample_thumbnail', name=file) }}" alt="" width="38" height="38"/>
-      {{ label }} {{ icon("arrow-right") }}
+      <img loading="lazy" src="{{ url_for('main.sample_thumbnail', name=file, size='guide') }}" alt="" width="80" height="80"/>
+      <span>{{ label }}<small>{{ detail }}</small></span> {{ icon("arrow-right") }}
     </button>
     {% endfor %}
   </div>

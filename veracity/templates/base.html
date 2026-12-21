@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}" />
-    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" />
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='trace-machine.png') }}" />
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tech_mode.js') }}"></script>
     <script
@@ -29,19 +29,14 @@
     <header class="site-header">
       <div class="container site-header__inner">
         <a class="brand" href="{{ url_for('main.index') }}">
-          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
-            <rect width="36" height="36" rx="9" fill="var(--accent)"/>
-            <path d="M8 14V9h5m10 0h5v5m0 8v5h-5m-10 0H8v-5M6 18h24" fill="none" stroke="var(--on-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <img src="{{ url_for('static', filename='trace-machine.png') }}" width="32" height="32" alt="" />
           <span class="brand__name">Trace Machine</span>
         </a>
         <nav class="site-nav" aria-label="Primary">
-          {% if endpoint not in ["main.index", "main.view_analysis"] %}
-          <a href="{{ url_for('main.index') }}">Check an image</a>
-          {% endif %}
-          <button type="button" id="recent-link" aria-haspopup="dialog">History</button>
-          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>Batch check</a>
-          <a href="{{ url_for('main.analyzer_info') }}" {% if endpoint == "main.analyzer_info" %}aria-current="page"{% endif %}>How it works</a>
+          <a href="{{ url_for('main.index') }}" {% if endpoint in ["main.index", "main.view_analysis"] %}class="active-check" aria-current="page"{% else %}class="return-check"{% endif %}>{{ icon("scan") }}Check an image</a>
+          <button type="button" id="recent-link" aria-haspopup="dialog">{{ icon("history") }}History</button>
+          <a href="{{ url_for('main.batch') }}" {% if endpoint in ("main.batch", "main.batch_submit") %}aria-current="page"{% endif %}>{{ icon("layers") }}Batch check</a>
+          <a href="{{ url_for('main.analyzer_info') }}" {% if endpoint == "main.analyzer_info" %}aria-current="page"{% endif %}>{{ icon("info") }}How it works</a>
           <button type="button" id="options-link" aria-haspopup="dialog" aria-label="Settings">
             {{ icon("sliders") }}<span class="nav-label">Settings</span>
           </button>

@@ -4,9 +4,13 @@
 {% set retry = row.context.analysis_id and not shared %}
 <details class="result-row" {% if request.headers.get("HX-Request") %}open{% endif %} id="analyzer-row-{{ row.slug }}" data-state="{{ finding.state }}">
   <summary>
+    {{ icon(row.slug, "finding-icon") }}
     <span class="result-label">
       <span class="friendly-only">{{ finding.title }}</span>
-      <span class="tech-only">{{ row.name }} {{ status_pill(row.status, row.slug) }}</span>
+      <span class="tech-only result-title">
+        <span>{{ row.name }}</span>
+        {{ status_pill(row.status, row.slug) }}
+      </span>
       {% if shared %}<span class="result-text">{{ finding.message }}</span>
       {% else %}
       <span class="result-text friendly-only">{{ finding.message }}</span>
@@ -18,7 +22,7 @@
     </span>
     {{ icon("chevron", "check__chevron") }}
   </summary>
-  <div class="result-body stack">
+  <div class="result-body">
     {% if not shared %}
     <div class="friendly-only stack-sm">
       {% if finding.explanation and finding.state != 'found' %}<p>{{ finding.explanation }}</p>{% endif %}
